@@ -27,6 +27,7 @@ import com.v2exnative.app.ui.member.MemberScreen
 import com.v2exnative.app.ui.node.NodeScreen
 import com.v2exnative.app.ui.notification.NotificationsScreen
 import com.v2exnative.app.ui.profile.ProfileScreen
+import com.v2exnative.app.ui.proxy.ProxyScreen
 import com.v2exnative.app.ui.rank.RankScreen
 import com.v2exnative.app.ui.search.SearchScreen
 import com.v2exnative.app.ui.topic.TopicDetailScreen
@@ -134,6 +135,7 @@ fun V2exNativeApp(settingsRepository: SettingsRepository) {
             composable("notifications") { NotificationsScreen(navController) }
             composable("rank") { RankScreen(navController) }
             composable("blocks") { BlockListScreen(navController) }
+            composable("proxy") { ProxyScreen(navController) }
             composable("write") { WriteScreen(navController) }
             composable("login") { LoginScreen(navController) }
         }

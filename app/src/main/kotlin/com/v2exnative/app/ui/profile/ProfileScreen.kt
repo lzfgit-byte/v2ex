@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -22,9 +21,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -39,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -48,7 +44,6 @@ import coil.compose.AsyncImage
 import com.v2exnative.app.settings.SettingsRepository
 import com.v2exnative.app.settings.ThemeMode
 import com.v2exnative.app.ui.common.vmFactory
-import com.v2exnative.core.data.net.ProxyStore
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,7 +55,6 @@ fun ProfileScreen(
 ) {
     val profile by viewModel.profile.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
-    val proxyConfig by viewModel.proxyConfig.collectAsState()
     val notificationCount by viewModel.notificationCount.collectAsState()
     val checkingIn by viewModel.checkingIn.collectAsState()
     val message by viewModel.message.collectAsState()
@@ -182,15 +176,14 @@ fun ProfileScreen(
                 )
                 MenuRow(title = "社区排行", badge = null, onClick = { navController.navigate("rank") })
                 MenuRow(title = "屏蔽规则", badge = null, onClick = { navController.navigate("blocks") })
+                MenuRow(title = "网络代理", badge = null, onClick = { navController.navigate("proxy") })
                 HorizontalDivider()
             }
-
-            ProxyCard(config = proxyConfig, onSave = viewModel::saveProxy)
         }
     }
 }
 
-/** 「更多」入口行：消息通知 / 社区排行 / 屏蔽规则 */
+/** 「更多」入口行：消息通知 / 社区排行 / 屏蔽规则 / 网络代理 */
 @Composable
 private fun MenuRow(title: String, badge: Int?, onClick: () -> Unit) {
     Row(
@@ -220,64 +213,4 @@ private fun BalanceLabel(label: String, value: Int?) {
         fontSize = 12.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-}
-
-@Composable
-private fun ProxyCard(
-    config: ProxyStore.ProxyConfig,
-    onSave: (Boolean, String, String) -> Unit,
-) {
-    var enabled by remember(config.enabled) { mutableStateOf(config.enabled) }
-    var host by remember(config.host) { mutableStateOf(config.host) }
-    var port by remember(config.port) {
-        mutableStateOf(if (config.port > 0) config.port.toString() else "")
-    }
-
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = "网络代理",
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(text = "启用代理", fontSize = 14.sp, modifier = Modifier.weight(1f))
-                Switch(checked = enabled, onCheckedChange = { enabled = it })
-            }
-            OutlinedTextField(
-                value = host,
-                onValueChange = { host = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("代理地址") },
-                placeholder = { Text("127.0.0.1") },
-                enabled = enabled,
-                singleLine = true,
-            )
-            OutlinedTextField(
-                value = port,
-                onValueChange = { port = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("端口") },
-                placeholder = { Text("10808") },
-                enabled = enabled,
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            )
-            Text(
-                text = "提示：配合 adb reverse 使用时，地址填 127.0.0.1",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Button(
-                onClick = { onSave(enabled, host, port) },
-                enabled = enabled,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("保存代理")
-            }
-        }
-    }
 }
