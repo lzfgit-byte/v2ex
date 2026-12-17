@@ -170,6 +170,12 @@ object HtmlRenderer {
             builder.removeSpan(span)
             builder.setSpan(clickable, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
+
+        // 去掉尾部换行：V2EX 的 HTML 在 </p> 后带裸换行，TextView 会原样渲染出空行
+        var tail = builder.length
+        while (tail > 0 && (builder[tail - 1] == '\n' || builder[tail - 1] == '\r' || builder[tail - 1] == ' ')) tail--
+        if (tail < builder.length) builder.delete(tail, builder.length)
+
         return builder
     }
 }
