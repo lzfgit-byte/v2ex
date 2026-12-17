@@ -203,6 +203,8 @@ class V2exClient(
                                 Regex("\"link\"\\s*:\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1)
                             if (link != null) return@use link
                             lastError = "上传响应缺少 link"
+                        } else if (response.code == 403 || text.contains("region")) {
+                            lastError = "上传失败 403：Imgur 区域限制，请切换代理节点后重试"
                         } else {
                             lastError = "上传失败 ${response.code}"
                         }
