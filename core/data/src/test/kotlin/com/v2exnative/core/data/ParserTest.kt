@@ -356,4 +356,35 @@ class ParserTest {
         assertTrue(replies.any { it.op })
         assertTrue(replies.any { it.references.isNotEmpty() })
     }
+
+    /** 诊断：真实大样本中解析器漏掉的回复（报告写入 tmp/diag.txt） */
+    @Test
+    fun `diagnose reply coverage on big real sample`() {
+        val sample = File("../../tmp/sample_topic_big.html")
+        Assumptions.assumeTrue(sample.exists(), "tmp/ 下没有大样本，跳过")
+
+        val document = Jsoup.parse(sample.readText())
+        val real =
+            document.select("#Main [id^=r_]").filter { e ->
+                e.parents().none { it.hasClass("reply-quote") || it.tagName() == "template" }
+            }
+        val parsed = ReplyParser.parseReplies(document)
+        val parsedIds = parsed.map { it.id }.toSet()
+        val missing =
+            real.filter { e ->
+                (e.attr("id").removePrefix("r_").toLongOrNull() ?: -1L) !in parsedIds
+            }
+
+        val report = StringBuilder()
+        report.appendLine("real=${real.size} parsed=${parsed.size} missing=${missing.size}")
+        missing.take(8).forEach { e ->
+            report.appendLine(
+                "MISSING id=${e.attr("id")} classes=${e.className()} " +
+                    "no=${e.selectFirst(".no")?.text()?.trim()} " +
+                    "content=${e.selectFirst(".reply_content") != null}"
+            )
+            report.appendLine(e.outerHtml().take(300))
+        }
+        File("../../tmp/diag.txt").writeText(report.toString())
+    }
 }

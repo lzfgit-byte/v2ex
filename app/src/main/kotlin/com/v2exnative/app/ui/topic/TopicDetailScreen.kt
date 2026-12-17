@@ -42,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,6 +78,22 @@ fun TopicDetailScreen(
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val listState = rememberLazyListState()
+
+    // 滚动接近底部时自动加载下一页回复（避免用户漏掉「加载更多」按钮）
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            val ui = viewModel.uiState.value
+            val total = ui.replies.size
+            val hasMore = ui.page > 0 && ui.page < ui.lastPage
+            Triple(lastVisible, total, hasMore)
+        }
+            .collect { (lastVisible, total, hasMore) ->
+                if (hasMore && total > 0 && lastVisible >= total - 3) {
+                    viewModel.loadMore()
+                }
+            }
+    }
 
     LaunchedEffect(state.actionMessage) {
         val message = state.actionMessage ?: return@LaunchedEffect
