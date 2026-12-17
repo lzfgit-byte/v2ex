@@ -1,0 +1,47 @@
+package com.v2exnative.core.data
+
+import android.content.Context
+import com.v2exnative.core.data.net.V2exClient
+import com.v2exnative.core.data.repo.AuthRepository
+import com.v2exnative.core.data.repo.MemberRepository
+import com.v2exnative.core.data.repo.NodeRepository
+import com.v2exnative.core.data.repo.SearchRepository
+import com.v2exnative.core.data.repo.TopicRepository
+
+/**
+ * 数据层服务定位器：Application 启动时 [init]，UI 层通过它访问各仓储。
+ * （对应 V2Fun 的 `k` 路由表，只是 Android 侧没有 DI 框架，用轻量定位器。）
+ */
+object V2ex {
+
+    @Volatile
+    private var initialized = false
+
+    lateinit var client: V2exClient
+        private set
+    lateinit var authRepository: AuthRepository
+        private set
+    lateinit var topicRepository: TopicRepository
+        private set
+    lateinit var searchRepository: SearchRepository
+        private set
+    lateinit var nodeRepository: NodeRepository
+        private set
+    lateinit var memberRepository: MemberRepository
+        private set
+
+    fun init(context: Context) {
+        if (initialized) return
+        synchronized(this) {
+            if (initialized) return
+            val appContext = context.applicationContext
+            client = V2exClient(appContext)
+            authRepository = AuthRepository(client)
+            topicRepository = TopicRepository(client)
+            searchRepository = SearchRepository(client)
+            nodeRepository = NodeRepository(client)
+            memberRepository = MemberRepository(client)
+            initialized = true
+        }
+    }
+}

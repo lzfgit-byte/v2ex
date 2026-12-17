@@ -1,0 +1,113 @@
+package com.v2exnative.core.model
+
+/** 帖子作者 / 回复者的轻量引用（列表页只带用户名与头像） */
+data class MemberRef(
+    val username: String,
+    val avatar: String? = null,
+)
+
+/** 节点引用（列表页只有名字与标题） */
+data class NodeRef(
+    val name: String,
+    val title: String,
+)
+
+/**
+ * 回复。支持楼中楼：[parentId] 指向被回复的回复 id，[references] 是回复里显式引用的楼层。
+ */
+data class Reply(
+    val id: Long,
+    val no: Int,
+    /** 原始 HTML 内容 */
+    val content: String,
+    /** 纯文本内容 */
+    val text: String,
+    /** 经过 base64 还原 / 图片规范化后的 HTML；为 null 表示无需处理，直接渲染 [content] */
+    val parsedContent: String? = null,
+    val created: String,
+    val member: MemberRef,
+    val thanks: Int = 0,
+    val thanked: Boolean = false,
+    val mod: Boolean = false,
+    val op: Boolean = false,
+    val pro: Boolean = false,
+    val parentId: Long? = null,
+    val references: List<ReplyQuote> = emptyList(),
+)
+
+/** 回复中引用的其它楼层（楼中楼引用链） */
+data class ReplyQuote(
+    val id: Long? = null,
+    val no: Int? = null,
+    val username: String,
+    val text: String? = null,
+    val content: String? = null,
+    /** 被进一步引用的更早楼层 */
+    val earlier: List<ReplyQuote> = emptyList(),
+)
+
+/** 帖子编辑记录（supplementary content） */
+data class Supplement(
+    val created: String,
+    val content: String,
+    val parsedContent: String? = null,
+)
+
+/** 帖子（列表项与详情页共用；列表项 content/replies 为空） */
+data class Topic(
+    val id: Long,
+    val title: String,
+    val content: String = "",
+    val parsedContent: String? = null,
+    val node: NodeRef? = null,
+    val member: MemberRef? = null,
+    val created: String? = null,
+    val lastTouched: String? = null,
+    val lastReplyBy: String? = null,
+    val replyCount: Int = 0,
+    val votes: Int = 0,
+    val views: Int = 0,
+    val likes: Int = 0,
+    val thanks: Int = 0,
+    val liked: Boolean = false,
+    val ignored: Boolean = false,
+    val thanked: Boolean = false,
+    /** 操作令牌（like/thank/reply 等需要携带） */
+    val once: String? = null,
+    val editable: Boolean = false,
+    val appendable: Boolean = false,
+    val pro: Boolean = false,
+    val pinToTop: Boolean = false,
+    val supplements: List<Supplement> = emptyList(),
+    val replies: List<Reply> = emptyList(),
+)
+
+/** 帖子详情页：含回复分页信息 */
+data class TopicDetail(
+    val topic: Topic,
+    val page: Int,
+    val lastPage: Int,
+    val imageCount: Int = 0,
+)
+
+/** 分页数据 */
+data class PageData<T>(
+    val page: Int,
+    val lastPage: Int,
+    val list: List<T>,
+)
+
+/** 当前登录用户信息（从页面右侧栏解析） */
+data class Profile(
+    val username: String,
+    val avatar: String?,
+    val motto: String? = null,
+    val gold: Int? = null,
+    val silver: Int? = null,
+    val bronze: Int? = null,
+    val myNodes: Int? = null,
+    val myTopics: Int? = null,
+    val myFollowing: Int? = null,
+    val myNotification: Int? = null,
+    val once: String? = null,
+)

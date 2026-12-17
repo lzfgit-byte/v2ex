@@ -1,0 +1,58 @@
+package com.v2exnative.app.ui.profile
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.v2exnative.app.settings.SettingsRepository
+import com.v2exnative.app.settings.ThemeMode
+import com.v2exnative.core.data.V2ex
+import com.v2exnative.core.model.Profile
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+class ProfileViewModel(private val settingsRepository: SettingsRepository) : ViewModel() {
+
+    val profile: StateFlow<Profile?> = V2ex.client.profileStore.profile
+    val themeMode: StateFlow<ThemeMode> = settingsRepository.themeMode
+
+    private val _checkingIn = MutableStateFlow(false)
+    val checkingIn: StateFlow<Boolean> = _checkingIn.asStateFlow()
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    fun setThemeMode(mode: ThemeMode) {
+        settingsRepository.setThemeMode(mode)
+    }
+
+    fun checkin() {
+        if (_checkingIn.value) return
+        viewModelScope.launch {
+            _checkingIn.value = true
+            try {
+                val amount = V2ex.authRepository.dailyCheckin()
+                _message.value =
+                    if (amount > 0) "签到成功，已领取 $amount 铜币" else "今天已经签到过了"
+            } catch (error: Exception) {
+                _message.value = error.message ?: "签到失败"
+            }
+            _checkingIn.value = false
+        }
+    }
+
+    fun signout() {
+        viewModelScope.launch {
+            try {
+                V2ex.authRepository.signout(profile.value?.once)
+                _message.value = "已退出登录"
+            } catch (error: Exception) {
+                _message.value = error.message ?: "退出登录失败"
+            }
+        }
+    }
+
+    fun clearMessage() {
+        _message.value = null
+    }
+}

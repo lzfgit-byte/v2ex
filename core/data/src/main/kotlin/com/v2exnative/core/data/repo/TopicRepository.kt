@@ -1,0 +1,103 @@
+package com.v2exnative.core.data.repo
+
+import com.v2exnative.core.data.net.V2exBizError
+import com.v2exnative.core.data.net.V2exClient
+import com.v2exnative.core.data.parse.TopicParser
+import com.v2exnative.core.model.PageData
+import com.v2exnative.core.model.Topic
+import org.json.JSONObject
+
+/**
+ * 帖子：对应 V2Fun 的 topicRouter。
+ * 所有写操作（回复/收藏/感谢/投票）都需要 once 令牌（来自登录态）。
+ */
+class TopicRepository(private val client: V2exClient) {
+
+    /** 首页 Tab：?tab={tab}；changes 走 /changes */
+    suspend fun tab(tab: String): List<Topic> {
+        val document =
+            if (tab == "changes") {
+                client.getDocument("/changes")
+            } else {
+                client.getDocument("/", mapOf("tab" to tab))
+            }
+        return TopicParser.parseTopicItems(document, "#Main .box .cell.item")
+    }
+
+    /** 最近（/recent），支持分页 */
+    suspend fun recent(page: Int): PageData<Topic> {
+        val document = client.getDocument("/recent", mapOf("p" to page.toString()))
+        return PageData(
+            page = page,
+            lastPage = TopicParser.parseLastPage(document),
+            list = TopicParser.parseTopicItems(document, "#Main .box .cell.item"),
+        )
+    }
+
+    /** 帖子详情（回复分页：/t/{id}?p={page}） */
+    suspend fun detail(id: Long, page: Int): com.v2exnative.core.model.TopicDetail {
+        val document = client.getDocument("/t/$id", mapOf("p" to page.toString()))
+        val topic = TopicParser.parseTopic(document).copy(id = id)
+        if (topic.title.isEmpty()) {
+            throw V2exBizError("帖子加载失败")
+        }
+        return com.v2exnative.core.model.TopicDetail(
+            topic = topic,
+            page = page,
+            lastPage = TopicParser.parseLastPage(document),
+            imageCount = document.select("#Main .embedded_image").size,
+        )
+    }
+
+    /** 回复帖子 */
+    suspend fun reply(topicId: Long, content: String, once: String) {
+        client.postForm("/t/$topicId", mapOf("content" to content, "once" to once))
+    }
+
+    /** 收藏/取消收藏 */
+    suspend fun like(id: Long, once: String, cancel: Boolean) {
+        val type = if (cancel) "unfavorite" else "favorite"
+        client.getDocument("/$type/topic/$id", mapOf("once" to once))
+    }
+
+    /** 感谢帖子 */
+    suspend fun thank(id: Long, once: String) {
+        client.postForm("/thank/topic/$id", mapOf("once" to once))
+    }
+
+    /** 感谢回复 */
+    suspend fun thankReply(id: Long, once: String) {
+        client.postForm("/thank/reply/$id", mapOf("once" to once))
+    }
+
+    /** 顶/踩，返回最新票数（响应为 JSON，html 字段里是票数片段） */
+    suspend fun vote(id: Long, once: String, up: Boolean): Int {
+        val type = if (up) "up" else "down"
+        val text = client.postFormRaw("/$type/topic/$id", mapOf("once" to once))
+        val html =
+            try {
+                JSONObject(text).optString("html")
+            } catch (_: Exception) {
+                text
+            }
+        return org.jsoup.Jsoup.parse(html).selectFirst(".vote")?.text()?.trim()?.toIntOrNull() ?: 0
+    }
+
+    /** 忽略/取消忽略帖子 */
+    suspend fun ignore(id: Long, once: String, cancel: Boolean) {
+        val type = if (cancel) "unignore" else "ignore"
+        client.getDocument("/$type/topic/$id", mapOf("once" to once))
+    }
+
+    /** 发布新帖 */
+    suspend fun write(title: String, content: String?, nodeName: String, syntax: String, once: String) {
+        val params = linkedMapOf(
+            "title" to title,
+            "node_name" to nodeName,
+            "syntax" to syntax,
+            "once" to once,
+        )
+        content?.let { params["content"] = it }
+        client.postForm("/write", params)
+    }
+}

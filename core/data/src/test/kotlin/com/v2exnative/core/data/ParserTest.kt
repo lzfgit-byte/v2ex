@@ -1,0 +1,194 @@
+package com.v2exnative.core.data
+
+import com.v2exnative.core.data.parse.ReplyParser
+import com.v2exnative.core.data.parse.TopicParser
+import org.jsoup.Jsoup
+import org.junit.jupiter.api.Assumptions
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.io.File
+
+/**
+ * 解析器测试：合成样本（随仓库提交）验证列表/回复/详情解析；
+ * 若 tmp/ 下存在真实页面样本（gitignore，不提交），额外用真实结构验证。
+ */
+class ParserTest {
+
+    @Test
+    fun `parse topic items from home feed`() {
+        val html =
+            """
+            <div id="Main">
+              <div class="box">
+                <div class="cell item">
+                  <table>
+                    <tr>
+                      <td width="48"><a href="/member/alice"><img class="avatar" src="https://cdn.example.com/a.png" alt="alice"/></a></td>
+                      <td width="10"></td>
+                      <td>
+                        <span class="item_title"><a href="/t/1001#reply12" class="topic-link">Hello V2EX</a></span>
+                        <span class="topic_info">
+                          <div class="votes">3</div>
+                          <a class="node" href="/go/tech">Tech</a>
+                          <strong><a href="/member/alice">alice</a></strong>
+                          <span title="2026-12-17 10:00:00 +08:00">1h ago</span>
+                          <strong><a href="/member/bob">bob</a></strong>
+                        </span>
+                      </td>
+                    </tr>
+                  </table>
+                </div>
+              </div>
+            </div>
+            """.trimIndent()
+
+        val topics = TopicParser.parseTopicItems(Jsoup.parse(html), "#Main .box .cell.item")
+
+        assertEquals(1, topics.size)
+        val topic = topics[0]
+        assertEquals(1001L, topic.id)
+        assertEquals("Hello V2EX", topic.title)
+        assertEquals(12, topic.replyCount)
+        assertEquals("tech", topic.node?.name)
+        assertEquals("Tech", topic.node?.title)
+        assertEquals("alice", topic.member?.username)
+        assertEquals("https://cdn.example.com/a.png", topic.member?.avatar)
+        assertEquals("1h ago", topic.lastTouched)
+        assertEquals(3, topic.votes)
+        assertEquals("bob", topic.lastReplyBy)
+    }
+
+    @Test
+    fun `parse flat replies with mention reference and badges`() {
+        val html =
+            """
+            <div id="Main">
+              <div class="box reply-threads reply-threads-off">
+                <div id="r_501" class="cell" data-reply-id="501">
+                  <table><tr>
+                    <td><img class="avatar" src="https://cdn.example.com/a.png" alt="alice"/></td>
+                    <td>
+                      <div class="flex-one-row">
+                        <strong><a href="/member/alice" class="dark">alice</a></strong>
+                        <div class="badges"></div>
+                        <span class="ago" title="2026-12-17 10:00:00 +08:00">1h ago</span>
+                      </div>
+                      <div class="flex-one-row"><span class="no">1</span></div>
+                      <div class="reply_content">@<a href="/member/bob">bob</a> take a look</div>
+                    </td>
+                  </tr></table>
+                </div>
+                <div id="r_502" class="cell" data-reply-id="502">
+                  <table><tr>
+                    <td><img class="avatar" src="https://cdn.example.com/b.png" alt="bob"/></td>
+                    <td>
+                      <div class="flex-one-row">
+                        <strong><a href="/member/bob" class="dark">bob</a></strong>
+                        <div class="badges"><div class="badge op">OP</div></div>
+                        <span class="ago" title="2026-12-17 10:05:00 +08:00">30m ago</span>
+                      </div>
+                      <div class="flex-one-row"><span class="no">2</span></div>
+                      <div class="reply_content">got it</div>
+                    </td>
+                  </tr></table>
+                </div>
+              </div>
+            </div>
+            """.trimIndent()
+
+        val replies = ReplyParser.parseReplies(Jsoup.parse(html))
+
+        assertEquals(2, replies.size)
+
+        val first = replies[0]
+        assertEquals(501L, first.id)
+        assertEquals(1, first.no)
+        assertEquals("alice", first.member.username)
+        assertEquals("1h ago", first.created)
+        assertEquals("got it", replies[1].text)
+        assertTrue(replies[1].op)
+        // @提及兜底：正文中 "@<a>/member/bob</a>" 应被解析为引用
+        assertEquals("bob", first.references.firstOrNull()?.username)
+    }
+
+    @Test
+    fun `parse topic detail page`() {
+        val html =
+            """
+            <div id="Main">
+              <div class="box">
+                <div class="header">
+                  <div class="fr"><a href="/member/alice"><img class="avatar" src="https://cdn.example.com/a.png" alt="alice"/></a></div>
+                  <div class="flex-one-row gap10">
+                    <div><a href="/">V2EX</a> <span class="chevron">›</span> <a href="/go/tech">Tech</a></div>
+                  </div>
+                  <h1>Test Topic</h1>
+                  <div id="topic_1_votes" class="votes">
+                    <a class="vote"><li class="fa fa-chevron-up"></li> 8</a>
+                    <a class="vote"><li class="fa fa-chevron-down"></li></a>
+                  </div>
+                  <small class="gray"><a href="/member/alice">alice</a> · <span title="2022-12-23 07:30:50 +08:00">Dec 23, 2022</span> · 23117 views</small>
+                </div>
+                <div class="topic_content"><p>Hello content</p></div>
+                <div class="subtle">
+                  <span class="fade">Supplement 1 · <span title="2022-12-24 07:30:50 +08:00">Dec 24, 2022</span></span>
+                  <div class="topic_content">Edited</div>
+                </div>
+                <span class="gray">201 replies • 2023-02-13 10:10:14 +08:00</span>
+                <input type="number" class="page_input" value="1" min="1" max="3"/>
+              </div>
+            </div>
+            """.trimIndent()
+
+        val document = Jsoup.parse(html)
+        val topic = TopicParser.parseTopic(document)
+
+        assertEquals("Test Topic", topic.title)
+        assertEquals("alice", topic.member?.username)
+        assertEquals("tech", topic.node?.name)
+        assertEquals("Tech", topic.node?.title)
+        assertEquals("Dec 23, 2022", topic.created)
+        assertEquals(23117, topic.views)
+        assertEquals(8, topic.votes)
+        assertEquals(201, topic.replyCount)
+        assertEquals(1, topic.supplements.size)
+        assertEquals("Edited", topic.supplements[0].content)
+        assertEquals("Dec 24, 2022", topic.supplements[0].created)
+        assertEquals(3, TopicParser.parseLastPage(document))
+    }
+
+    @Test
+    fun `parse base64 text annotation`() {
+        // "测试" 的 UTF-8 base64 编码
+        val encoded = java.util.Base64.getEncoder().encodeToString("测试".toByteArray())
+        val result = com.v2exnative.core.data.parse.ContentParser.parseBase64Text("看这个：$encoded")
+        assertTrue(result != null)
+        assertTrue(result!!.contains("(测试)"))
+    }
+
+    /** 真实页面样本验证：tmp/ 下的样本不提交仓库，存在时才运行 */
+    @Test
+    fun `parse real topic sample when available`() {
+        val sample = File("../../tmp/sample_topic.html")
+        Assumptions.assumeTrue(sample.exists(), "tmp/ 下没有真实页面样本，跳过")
+
+        val document = Jsoup.parse(sample.readText())
+        val topic = TopicParser.parseTopic(document)
+
+        assertTrue(topic.title.contains("AwesomeV2ex"))
+        assertEquals("create", topic.node?.name)
+        assertEquals("分享创造", topic.node?.title)
+        assertEquals(23117, topic.views)
+        assertEquals(201, topic.replyCount)
+        assertEquals(3, topic.supplements.size)
+        assertEquals(3, TopicParser.parseLastPage(document))
+
+        val replies = ReplyParser.parseReplies(document)
+        assertTrue(replies.isNotEmpty())
+        assertEquals(1, replies.first().no)
+        assertEquals("freestylerluffy", replies.first().member.username)
+        assertTrue(replies.any { it.op })
+        assertTrue(replies.any { it.references.isNotEmpty() })
+    }
+}

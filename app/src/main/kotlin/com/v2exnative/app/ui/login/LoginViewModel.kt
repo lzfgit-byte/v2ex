@@ -1,0 +1,114 @@
+package com.v2exnative.app.ui.login
+
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.v2exnative.core.data.V2ex
+import com.v2exnative.core.data.repo.AuthRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+class LoginViewModel : ViewModel() {
+
+    data class UiState(
+        val loadingInfo: Boolean = false,
+        val info: AuthRepository.SigninInfo? = null,
+        /** 验证码图片（经 Cookie 会话拉取后解码） */
+        val captcha: androidx.compose.ui.graphics.ImageBitmap? = null,
+        val username: String = "",
+        val password: String = "",
+        val code: String = "",
+        val twoStepCode: String = "",
+        val submitting: Boolean = false,
+        val error: String? = null,
+        /** 非空表示进入两步验证（2FA）步骤 */
+        val twoStepOnce: String? = null,
+        val success: Boolean = false,
+    )
+
+    private val _uiState = MutableStateFlow(UiState())
+    val uiState: StateFlow<UiState> = _uiState.asStateFlow()
+
+    fun loadInfo() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(loadingInfo = true, error = null) }
+            try {
+                val info = V2ex.authRepository.signinInfo()
+                val captcha =
+                    info.captchaUrl?.let { url ->
+                        V2ex.client.fetchImageBytes(url)?.let { bytes ->
+                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                        }
+                    }
+                _uiState.update { it.copy(loadingInfo = false, info = info, captcha = captcha) }
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(loadingInfo = false, error = error.message ?: "登录页加载失败")
+                }
+            }
+        }
+    }
+
+    fun onUsernameChange(value: String) {
+        _uiState.update { it.copy(username = value) }
+    }
+
+    fun onPasswordChange(value: String) {
+        _uiState.update { it.copy(password = value) }
+    }
+
+    fun onCodeChange(value: String) {
+        _uiState.update { it.copy(code = value) }
+    }
+
+    fun onTwoStepCodeChange(value: String) {
+        _uiState.update { it.copy(twoStepCode = value) }
+    }
+
+    fun submit() {
+        val state = _uiState.value
+        val info = state.info ?: return
+        if (state.submitting) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(submitting = true, error = null) }
+            try {
+                val outcome =
+                    V2ex.authRepository.signin(state.username, state.password, state.code, info)
+                if (outcome.need2fa) {
+                    _uiState.update { it.copy(submitting = false, twoStepOnce = outcome.once) }
+                } else {
+                    _uiState.update { it.copy(submitting = false, success = true) }
+                }
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(submitting = false, error = error.message ?: "登录失败")
+                }
+                // 失败后刷新验证码与 once（与 V2Fun 行为一致）
+                loadInfo()
+            }
+        }
+    }
+
+    fun submit2fa() {
+        val state = _uiState.value
+        val once = state.twoStepOnce ?: return
+        if (state.submitting) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(submitting = true, error = null) }
+            try {
+                V2ex.authRepository.twoStepSignin(state.twoStepCode, once)
+                _uiState.update { it.copy(submitting = false, success = true) }
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(submitting = false, error = error.message ?: "登录失败")
+                }
+            }
+        }
+    }
+}

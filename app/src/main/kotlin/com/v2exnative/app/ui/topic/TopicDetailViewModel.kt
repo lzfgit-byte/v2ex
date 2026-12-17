@@ -1,0 +1,221 @@
+package com.v2exnative.app.ui.topic
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.v2exnative.core.data.V2ex
+import com.v2exnative.core.model.Reply
+import com.v2exnative.core.model.Topic
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+class TopicDetailViewModel(private val topicId: Long) : ViewModel() {
+
+    data class UiState(
+        val topic: Topic? = null,
+        val replies: List<Reply> = emptyList(),
+        val page: Int = 0,
+        val lastPage: Int = 1,
+        val loading: Boolean = false,
+        val error: String? = null,
+        val replying: Boolean = false,
+        val actionMessage: String? = null,
+    )
+
+    private val _uiState = MutableStateFlow(UiState())
+    val uiState: StateFlow<UiState> = _uiState.asStateFlow()
+
+    init {
+        load()
+    }
+
+    fun load() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(loading = true, error = null) }
+            try {
+                val detail = V2ex.topicRepository.detail(topicId, 1)
+                _uiState.update {
+                    it.copy(
+                        topic = detail.topic,
+                        replies = detail.topic.replies,
+                        page = detail.page,
+                        lastPage = detail.lastPage,
+                        loading = false,
+                    )
+                }
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(loading = false, error = error.message ?: "加载失败")
+                }
+            }
+        }
+    }
+
+    fun loadMore() {
+        val state = _uiState.value
+        if (state.loading || state.page <= 0 || state.page >= state.lastPage) return
+
+        val nextPage = state.page + 1
+        viewModelScope.launch {
+            _uiState.update { it.copy(loading = true, error = null) }
+            try {
+                val detail = V2ex.topicRepository.detail(topicId, nextPage)
+                _uiState.update { state ->
+                    state.copy(
+                        replies = state.replies + detail.topic.replies,
+                        page = detail.page,
+                        lastPage = detail.lastPage,
+                        loading = false,
+                    )
+                }
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(loading = false, error = error.message ?: "加载失败")
+                }
+            }
+        }
+    }
+
+    fun reply(content: String) {
+        val once = V2ex.client.profileStore.profile.value?.once
+        if (once == null) {
+            _uiState.update { it.copy(actionMessage = "请先登录") }
+            return
+        }
+        if (content.isBlank()) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(replying = true) }
+            try {
+                V2ex.topicRepository.reply(topicId, content, once)
+                reloadAllReplies()
+                _uiState.update { it.copy(replying = false, actionMessage = "回复成功") }
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(replying = false, actionMessage = error.message ?: "回复失败")
+                }
+            }
+        }
+    }
+
+    fun toggleLike() {
+        val topic = _uiState.value.topic ?: return
+        val once = requireOnce() ?: return
+        val cancel = topic.liked
+        val optimistic =
+            topic.copy(
+                liked = !cancel,
+                likes = (topic.likes + if (cancel) -1 else 1).coerceAtLeast(0),
+            )
+        _uiState.update { it.copy(topic = optimistic) }
+        viewModelScope.launch {
+            try {
+                V2ex.topicRepository.like(topicId, once, cancel)
+            } catch (error: Exception) {
+                _uiState.update { state ->
+                    state.copy(topic = topic, actionMessage = error.message ?: "操作失败")
+                }
+            }
+        }
+    }
+
+    fun thank() {
+        val topic = _uiState.value.topic ?: return
+        val once = requireOnce() ?: return
+        if (topic.thanked) return
+        val optimistic = topic.copy(thanked = true, thanks = topic.thanks + 1)
+        _uiState.update { it.copy(topic = optimistic) }
+        viewModelScope.launch {
+            try {
+                V2ex.topicRepository.thank(topicId, once)
+            } catch (error: Exception) {
+                _uiState.update { state ->
+                    state.copy(topic = topic, actionMessage = error.message ?: "感谢失败")
+                }
+            }
+        }
+    }
+
+    fun vote(up: Boolean) {
+        val topic = _uiState.value.topic ?: return
+        val once = requireOnce() ?: return
+        viewModelScope.launch {
+            try {
+                val votes = V2ex.topicRepository.vote(topicId, once, up)
+                _uiState.update { state ->
+                    state.topic?.let { state.copy(topic = it.copy(votes = votes)) } ?: state
+                }
+            } catch (error: Exception) {
+                _uiState.update { it.copy(actionMessage = error.message ?: "操作失败") }
+            }
+        }
+    }
+
+    fun thankReply(replyId: Long) {
+        val reply = _uiState.value.replies.firstOrNull { it.id == replyId } ?: return
+        val once = requireOnce() ?: return
+        if (reply.thanked) return
+        viewModelScope.launch {
+            try {
+                V2ex.topicRepository.thankReply(replyId, once)
+                _uiState.update { state ->
+                    state.copy(
+                        replies =
+                            state.replies.map { item ->
+                                if (item.id == replyId) {
+                                    item.copy(thanked = true, thanks = item.thanks + 1)
+                                } else {
+                                    item
+                                }
+                            }
+                    )
+                }
+            } catch (error: Exception) {
+                _uiState.update { it.copy(actionMessage = error.message ?: "感谢失败") }
+            }
+        }
+    }
+
+    fun clearMessage() {
+        _uiState.update { it.copy(actionMessage = null) }
+    }
+
+    private fun requireOnce(): String? {
+        val once = V2ex.client.profileStore.profile.value?.once
+        if (once == null) {
+            _uiState.update { it.copy(actionMessage = "请先登录") }
+            return null
+        }
+        return once
+    }
+
+    /** 回复成功后重拉全部页（新回复在最后一页） */
+    private suspend fun reloadAllReplies() {
+        val allReplies = mutableListOf<Reply>()
+        var topic: Topic? = null
+        var page = 1
+        var lastPage = 1
+        while (page <= lastPage && page <= MAX_PAGES) {
+            val detail = V2ex.topicRepository.detail(topicId, page)
+            if (page == 1) topic = detail.topic
+            lastPage = detail.lastPage
+            allReplies += detail.topic.replies
+            page++
+        }
+        _uiState.update {
+            it.copy(
+                topic = topic ?: it.topic,
+                replies = allReplies,
+                page = 1,
+                lastPage = lastPage,
+            )
+        }
+    }
+
+    private companion object {
+        /** 防御性上限：避免异常分页导致无限拉取 */
+        const val MAX_PAGES = 30
+    }
+}

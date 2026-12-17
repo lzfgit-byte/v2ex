@@ -1,0 +1,175 @@
+package com.v2exnative.app.ui.profile
+
+import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
+import coil.compose.AsyncImage
+import com.v2exnative.app.settings.SettingsRepository
+import com.v2exnative.app.settings.ThemeMode
+import com.v2exnative.app.ui.common.vmFactory
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProfileScreen(
+    navController: NavController,
+    settingsRepository: SettingsRepository,
+    viewModel: ProfileViewModel =
+        viewModel(factory = vmFactory { ProfileViewModel(settingsRepository) }),
+) {
+    val profile by viewModel.profile.collectAsState()
+    val themeMode by viewModel.themeMode.collectAsState()
+    val checkingIn by viewModel.checkingIn.collectAsState()
+    val message by viewModel.message.collectAsState()
+    val context = LocalContext.current
+
+    LaunchedEffect(message) {
+        val text = message ?: return@LaunchedEffect
+        Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+        viewModel.clearMessage()
+    }
+
+    Scaffold(topBar = { TopAppBar(title = { Text("我的") }) }) { padding ->
+        Column(
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            val currentProfile = profile
+            if (currentProfile == null) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text("未登录", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = "登录后可签到、回复、收藏帖子",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Button(onClick = { navController.navigate("login") }) {
+                            Text("登录")
+                        }
+                    }
+                }
+            } else {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AsyncImage(
+                            model = currentProfile.avatar,
+                            contentDescription = currentProfile.username,
+                            modifier = Modifier.size(56.dp).clip(CircleShape),
+                        )
+                        Column(modifier = Modifier.padding(start = 14.dp).weight(1f)) {
+                            Text(
+                                text = currentProfile.username,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            currentProfile.motto?.let {
+                                Text(
+                                    text = it,
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                BalanceLabel("金", currentProfile.gold)
+                                BalanceLabel("银", currentProfile.silver)
+                                BalanceLabel("铜", currentProfile.bronze)
+                            }
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = viewModel::checkin,
+                    enabled = !checkingIn,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(if (checkingIn) "签到中..." else "每日签到")
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("主题", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ThemeMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = themeMode == mode,
+                                onClick = { viewModel.setThemeMode(mode) },
+                                label = { Text(mode.label) },
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider()
+
+                OutlinedButton(
+                    onClick = viewModel::signout,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("退出登录")
+                }
+
+                Text(
+                    text = "V2EX Native · 0.1.0",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BalanceLabel(label: String, value: Int?) {
+    Text(
+        text = "$label ${value ?: 0}",
+        fontSize = 12.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}

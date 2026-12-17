@@ -1,0 +1,178 @@
+package com.v2exnative.core.data.net
+
+import android.content.Context
+import com.v2exnative.core.data.parse.MemberParser
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.FormBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
+import java.util.concurrent.TimeUnit
+
+/**
+ * V2EX 站点客户端：所有接口都是「抓 HTML 页面 + jsoup 解析」，
+ * 登录态靠 Cookie（对应 V2Fun 的 axios 实例 + Cookie 管理）。
+ */
+class V2exClient(
+    context: Context,
+    val baseUrl: String = DEFAULT_BASE_URL,
+) {
+    val cookieJar = PersistentCookieJar(context)
+    val profileStore = ProfileStore()
+
+    private val okHttp: OkHttpClient =
+        OkHttpClient.Builder()
+            .cookieJar(cookieJar)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .build()
+
+    /** GET 页面并解析为 jsoup Document；自动处理 problem 区块、刷新登录态 */
+    suspend fun getDocument(path: String, query: Map<String, String> = emptyMap()): Document =
+        withContext(Dispatchers.IO) {
+            val url = buildUrl(path, query)
+            val request =
+                Request.Builder().url(url).header("User-Agent", USER_AGENT).get().build()
+            okHttp.newCall(request).execute().use { handleResponse(it) }
+        }
+
+    /** POST 表单并解析为 jsoup Document */
+    suspend fun postForm(
+        path: String,
+        params: Map<String, String>,
+        referer: String? = null,
+    ): Document = withContext(Dispatchers.IO) {
+        val raw = postFormRaw(path, params, referer)
+        handleHtml(raw)
+    }
+
+    /** POST 表单，返回原始响应文本（用于响应为 JSON 的接口，如投票） */
+    suspend fun postFormRaw(
+        path: String,
+        params: Map<String, String>,
+        referer: String? = null,
+    ): String =
+        withContext(Dispatchers.IO) {
+            val url = buildUrl(path, emptyMap())
+            val form = FormBody.Builder()
+            params.forEach { (key, value) -> form.add(key, value) }
+            val builder =
+                Request.Builder().url(url).header("User-Agent", USER_AGENT).post(form.build())
+            referer?.let {
+                builder.header("Referer", "$baseUrl$referer").header("Origin", baseUrl)
+            }
+            okHttp.newCall(builder.build()).execute().use { response ->
+                if (!response.isSuccessful) {
+                    throw V2exHttpException(response.code, response.message)
+                }
+                response.body?.string() ?: throw V2exBizError("空响应")
+            }
+        }
+
+    /** 拉取图片（带 Cookie，用于验证码等受保护资源） */
+    suspend fun fetchImageBytes(url: String): ByteArray? =
+        withContext(Dispatchers.IO) {
+            val resolved =
+                when {
+                    url.startsWith("http") -> url
+                    url.startsWith("//") -> "https:$url"
+                    else -> "$baseUrl$url"
+                }
+            val request =
+                Request.Builder().url(resolved).header("User-Agent", USER_AGENT).get().build()
+            okHttp.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) null else response.body?.bytes()
+            }
+        }
+
+    /** 请求外部主机（如 SOV2EX 搜索接口），返回原始文本 */
+    suspend fun getExternalText(url: String, query: Map<String, String> = emptyMap()): String =
+        withContext(Dispatchers.IO) {
+            val fullUrl =
+                if (query.isEmpty()) {
+                    url
+                } else {
+                    val encoded =
+                        query.entries.joinToString("&") { (key, value) ->
+                            "${java.net.URLEncoder.encode(key, "UTF-8")}=${java.net.URLEncoder.encode(value, "UTF-8")}"
+                        }
+                    "$url${if (url.contains("?")) "&" else "?"}$encoded"
+                }
+            val request =
+                Request.Builder().url(fullUrl).header("User-Agent", USER_AGENT).get().build()
+            okHttp.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    throw V2exHttpException(response.code, response.message)
+                }
+                response.body?.string() ?: throw V2exBizError("空响应")
+            }
+        }
+
+    fun resolveUrl(path: String): String =
+        if (path.startsWith("http")) path else "$baseUrl$path"
+
+    private fun buildUrl(path: String, query: Map<String, String>): String {
+        val builder = StringBuilder(baseUrl)
+        builder.append(if (path.startsWith("/")) path else "/$path")
+        if (query.isNotEmpty()) {
+            builder.append('?')
+            builder.append(
+                query.entries.joinToString("&") { (key, value) ->
+                    "${java.net.URLEncoder.encode(key, "UTF-8")}=${java.net.URLEncoder.encode(value, "UTF-8")}"
+                }
+            )
+        }
+        return builder.toString()
+    }
+
+    private fun handleResponse(response: Response): Document {
+        if (!response.isSuccessful) {
+            throw V2exHttpException(response.code, response.message)
+        }
+        val body = response.body?.string() ?: throw V2exBizError("空响应")
+        return handleHtml(body)
+    }
+
+    private fun handleHtml(body: String): Document {
+        val document = Jsoup.parse(body)
+
+        // 站点 problem 区块视为业务错误（与 V2Fun 的响应拦截器一致）
+        val problem =
+            document.selectFirst("#Main > div.box > div.problem > ul > li")?.text()?.trim()
+        if (!problem.isNullOrEmpty()) {
+            throw V2exBizError(problem)
+        }
+
+        // 顺带刷新登录态（与 V2Fun 的 updateProfile 一致）
+        try {
+            val hasProfile =
+                document.selectFirst("#Rightbar #money") != null ||
+                    document.selectFirst("#Rightbar #member-activity") != null ||
+                    document.selectFirst("#Rightbar .light-toggle") != null
+            if (hasProfile) {
+                MemberParser.parseProfile(document)?.let(profileStore::update)
+            } else if (
+                document.selectFirst("#Top div.tools > a:nth-child(3)")
+                    ?.attr("href")
+                    ?.contains("signin") == true
+            ) {
+                profileStore.reset()
+            }
+        } catch (_: Exception) {
+            // 解析失败不影响主流程
+        }
+
+        return document
+    }
+
+    companion object {
+        const val DEFAULT_BASE_URL = "https://www.v2ex.com"
+        const val USER_AGENT =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+                "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    }
+}
