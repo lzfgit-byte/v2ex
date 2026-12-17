@@ -57,6 +57,7 @@ import coil.compose.AsyncImage
 import com.v2exnative.app.ui.common.ErrorState
 import com.v2exnative.app.ui.common.FullScreenLoading
 import com.v2exnative.app.ui.common.HtmlText
+import com.v2exnative.app.ui.common.ImageUploadButton
 import com.v2exnative.app.ui.common.handleInternalLink
 import com.v2exnative.app.ui.common.vmFactory
 import com.v2exnative.core.model.Reply
@@ -518,8 +519,30 @@ private fun ReplyBox(
     onSend: (String) -> Unit,
 ) {
     var content by remember { mutableStateOf("") }
+    var uploadError by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxWidth()) {
         HorizontalDivider()
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ImageUploadButton(
+                onUploaded = { link ->
+                    uploadError = null
+                    content = content + " $link "
+                },
+                onError = { uploadError = it },
+            )
+            uploadError?.let {
+                Text(
+                    text = it,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
             verticalAlignment = Alignment.Bottom,

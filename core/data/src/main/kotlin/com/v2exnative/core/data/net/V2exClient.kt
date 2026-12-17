@@ -8,6 +8,9 @@ import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import java.io.IOException
@@ -165,6 +168,53 @@ class V2exClient(
             }
         }
 
+    /**
+     * 上传图片到 Imgur（对应 V2Next 脚本的发帖/回复传图功能）：
+     * multipart 字段 `image` + `Authorization: Client-ID`（公开客户端池随机取），
+     * 成功后返回图片直链（如 https://i.imgur.com/xxxx.png）。
+     */
+    suspend fun uploadImageToImgur(bytes: ByteArray, mimeType: String): String =
+        withContext(Dispatchers.IO) {
+            val mediaType = (if (mimeType.startsWith("image/")) mimeType else "image/jpeg").toMediaType()
+            var lastError: String? = null
+            repeat(3) { attempt ->
+                val clientId = IMGUR_CLIENT_IDS.random()
+                val form =
+                    MultipartBody.Builder()
+                        .setType(MultipartBody.FORM)
+                        .addFormDataPart(
+                            "image",
+                            "upload.png",
+                            bytes.toRequestBody(mediaType),
+                        )
+                        .build()
+                val request =
+                    Request.Builder()
+                        .url(IMGUR_UPLOAD_URL)
+                        .header("Authorization", "Client-ID $clientId")
+                        .header("User-Agent", USER_AGENT)
+                        .post(form)
+                        .build()
+                try {
+                    okHttp.newCall(request).execute().use { response ->
+                        val text = response.body?.string().orEmpty()
+                        if (response.isSuccessful) {
+                            val link =
+                                Regex("\"link\"\\s*:\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1)
+                            if (link != null) return@use link
+                            lastError = "上传响应缺少 link"
+                        } else {
+                            lastError = "上传失败 ${response.code}"
+                        }
+                        null
+                    }?.let { return@withContext it }
+                } catch (error: Exception) {
+                    lastError = error.message
+                }
+            }
+            throw V2exBizError(lastError ?: "图片上传失败")
+        }
+
     fun resolveUrl(path: String): String =
         if (path.startsWith("http")) path else "$baseUrl$path"
 
@@ -224,6 +274,22 @@ class V2exClient(
 
     companion object {
         const val DEFAULT_BASE_URL = "https://www.v2ex.com"
+        const val IMGUR_UPLOAD_URL = "https://api.imgur.com/3/upload"
+
+        /** 匿名上传客户端池（来自 V2Next 脚本），随机取用分摊配额 */
+        val IMGUR_CLIENT_IDS =
+            listOf(
+                "3107b9ef8b316f3",
+                "442b04f26eefc8a",
+                "59cfebe717c09e4",
+                "60605aad4a62882",
+                "6c65ab1d3f5452a",
+                "83e123737849aa9",
+                "9311f6be1c10160",
+                "c4a4a563f698595",
+                "81be04b9e4a08ce",
+            )
+
         const val USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"

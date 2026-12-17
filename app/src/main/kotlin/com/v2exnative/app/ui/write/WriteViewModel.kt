@@ -56,6 +56,15 @@ class WriteViewModel(context: Context) : ViewModel() {
         saveDraft()
     }
 
+    /** 图片上传成功：把直链追加进正文（与脚本 insert(" link ") 一致） */
+    fun appendImage(link: String) {
+        onContentChange(_uiState.value.content + " $link ")
+    }
+
+    fun reportError(message: String) {
+        _uiState.update { it.copy(error = message) }
+    }
+
     fun submit() {
         val state = _uiState.value
         if (state.submitting) return
