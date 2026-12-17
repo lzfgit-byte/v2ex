@@ -56,6 +56,7 @@ V2EX 的 Android 原生客户端（Kotlin + Jetpack Compose），是 V2Fun（Rea
 | 发帖 | `/write` 发布（Markdown 语法）、草稿本机自动保存、成功后跳新帖详情；首页标题栏入口（登录后可见） |
 | 自定义域名 | 站点根地址可配置（留空恢复 `www.v2ex.com`），新请求立即生效 |
 | 深链 | `v2exnative://topic/{id}`、`member/{name}`、`node/{name}`、`search?q={词}`（也支持 `/t/`、`/go/` 路径形式） |
+| 楼中楼 | 子回复按引用楼层/@提及推断父楼层（与 V2Fun 的 buildReplyThreads 一致），紧跟父楼层缩进显示 + 底色分组；嵌套时去掉正文开头重复的 @提及；回复翻页滚动到底自动续载 |
 
 ## 尚未迁移（后续迭代）
 

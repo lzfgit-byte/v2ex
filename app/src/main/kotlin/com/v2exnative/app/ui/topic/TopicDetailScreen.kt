@@ -79,6 +79,10 @@ fun TopicDetailScreen(
     val context = LocalContext.current
     val listState = rememberLazyListState()
 
+    // 楼中楼：子回复紧跟父楼层缩进显示
+    val replyNodes =
+        remember(state.replies) { ReplyTree.flatten(ReplyTree.build(state.replies)) }
+
     // 滚动接近底部时自动加载下一页回复（避免用户漏掉「加载更多」按钮）
     LaunchedEffect(listState) {
         snapshotFlow {
@@ -177,12 +181,14 @@ fun TopicDetailScreen(
                         }
                     }
 
-                    items(state.replies.size) { index ->
+                    items(replyNodes.size) { index ->
+                        val node = replyNodes[index]
                         ReplyItem(
-                            reply = state.replies[index],
-                            onThank = { viewModel.thankReply(state.replies[index].id) },
+                            reply = node.reply,
+                            depth = node.depth,
+                            onThank = { viewModel.thankReply(node.reply.id) },
                             onMemberClick = {
-                                navController.navigate("member/${state.replies[index].member.username}")
+                                navController.navigate("member/${node.reply.member.username}")
                             },
                             onInternalLinkClick = { href ->
                                 handleInternalLink(href, navController, context)
@@ -343,12 +349,23 @@ private fun ActionRow(
 @Composable
 private fun ReplyItem(
     reply: Reply,
+    depth: Int = 0,
     onThank: () -> Unit,
     onMemberClick: () -> Unit,
     onInternalLinkClick: (String) -> Unit,
 ) {
+    val indent = (16 + depth.coerceAtMost(3) * 14).dp
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier =
+            Modifier.fillMaxWidth()
+                .then(
+                    if (depth > 0)
+                        Modifier.background(
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        )
+                    else Modifier
+                )
+                .padding(start = indent, end = 16.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.Top,
     ) {
         AsyncImage(
@@ -383,8 +400,24 @@ private fun ReplyItem(
                 )
             }
 
-            reply.references.forEach { reference ->
-                ReferenceQuote(quote = reference, modifier = Modifier.padding(top = 6.dp), depth = 0)
+            if (depth > 0) {
+                // 已嵌套在父楼层下：引用简化为一行「回复 @xxx」
+                reply.references.firstOrNull()?.let { reference ->
+                    Text(
+                        text =
+                            buildString {
+                                append("回复 @${reference.username}")
+                                reference.no?.let { append(" #$it") }
+                            },
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            } else {
+                reply.references.forEach { reference ->
+                    ReferenceQuote(quote = reference, modifier = Modifier.padding(top = 6.dp), depth = 0)
+                }
             }
 
             HtmlText(

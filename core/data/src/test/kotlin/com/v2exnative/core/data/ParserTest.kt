@@ -387,4 +387,22 @@ class ParserTest {
         }
         File("../../tmp/diag.txt").writeText(report.toString())
     }
+
+    /** 诊断：parentId / 引用链分布（报告写入 tmp/diag_tree.txt） */
+    @Test
+    fun `diagnose reply parent chain`() {
+        val sample = File("../../tmp/sample_topic.html")
+        Assumptions.assumeTrue(sample.exists(), "tmp/ 下没有样本，跳过")
+
+        val document = Jsoup.parse(sample.readText())
+        val replies = ReplyParser.parseReplies(document)
+        val report = StringBuilder()
+        replies.take(12).forEach { r ->
+            report.appendLine(
+                "no=${r.no} id=${r.id} parent=${r.parentId} refs=${r.references.size} " +
+                    "refIds=${r.references.map { it.id }} refUser=${r.references.firstOrNull()?.username}"
+            )
+        }
+        File("../../tmp/diag_tree.txt").writeText(report.toString())
+    }
 }
