@@ -397,10 +397,10 @@ class ParserTest {
         val document = Jsoup.parse(sample.readText())
         val replies = ReplyParser.parseReplies(document)
         val report = StringBuilder()
-        replies.take(12).forEach { r ->
+        replies.take(16).forEach { r ->
             report.appendLine(
                 "no=${r.no} id=${r.id} parent=${r.parentId} refs=${r.references.size} " +
-                    "refIds=${r.references.map { it.id }} refUser=${r.references.firstOrNull()?.username}"
+                    "textLen=${r.text.length} contentLen=${r.content.length} parsedLen=${r.parsedContent?.length ?: -1}"
             )
         }
         File("../../tmp/diag_tree.txt").writeText(report.toString())

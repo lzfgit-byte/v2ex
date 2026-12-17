@@ -59,7 +59,12 @@ inline fun <reified T : ViewModel> vmFactory(noinline create: () -> T): ViewMode
         override fun <V : ViewModel> create(modelClass: Class<V>): V = create() as V
     }
 
-/** HTML 正文渲染：后台线程解析（含图片加载），主线程只负责显示 */
+/**
+ * HTML 正文渲染。
+ *
+ * 首帧同步渲染保证内容立即可见；图片不阻塞 UI 线程（[WebImageGetter.getDrawable]
+ * 只返回已缓存图片），后台预取完成后 bump 版本号重渲染一次补上图片。
+ */
 @Composable
 fun HtmlText(
     html: String,
@@ -70,13 +75,24 @@ fun HtmlText(
     onInternalLinkClick: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
-    var spanned by remember(html) { mutableStateOf<CharSequence?>(null) }
+    val imageGetter = remember(context) { WebImageGetter(context) }
+    var imageVersion by remember(html) { mutableStateOf(0) }
+
+    val shown =
+        remember(html, imageVersion) {
+            runCatching {
+                HtmlRenderer.render(
+                    context, html, linkColor.toAndroidColor(), onInternalLinkClick, imageGetter
+                )
+            }.getOrNull()
+        }
 
     LaunchedEffect(html) {
-        spanned =
-            withContext(Dispatchers.Default) {
-                HtmlRenderer.render(context, html, linkColor.toAndroidColor(), onInternalLinkClick)
-            }
+        val urls = imageGetter.extractUrls(html)
+        if (urls.isNotEmpty()) {
+            withContext(Dispatchers.IO) { urls.forEach { imageGetter.prefetch(it) } }
+            imageVersion++
+        }
     }
 
     AndroidView(
@@ -92,7 +108,7 @@ fun HtmlText(
             }
         },
         update = { textView ->
-            spanned?.let { textView.text = it }
+            shown?.let { textView.text = it }
         },
     )
 }
@@ -127,9 +143,9 @@ object HtmlRenderer {
         html: String,
         linkColor: Int,
         onInternalLinkClick: (String) -> Unit,
+        imageGetter: Html.ImageGetter = WebImageGetter(context),
     ): CharSequence {
         val sanitized = ContentParser.sanitize(html)
-        val imageGetter = WebImageGetter(context)
         val spanned =
             HtmlCompat.fromHtml(sanitized, HtmlCompat.FROM_HTML_MODE_LEGACY, imageGetter, null)
 
@@ -158,7 +174,10 @@ object HtmlRenderer {
     }
 }
 
-/** 正文图片加载（渲染在后台线程执行，阻塞式网络可接受） */
+/**
+ * 正文图片加载：[getDrawable] 只返回缓存（同步渲染不阻塞 UI 线程）；
+ * [prefetch] 在 IO 线程拉取并写入缓存，供重渲染使用。
+ */
 class WebImageGetter(private val context: Context) : Html.ImageGetter {
 
     private val cache = LruCache<String, Drawable>(64)
@@ -171,29 +190,36 @@ class WebImageGetter(private val context: Context) : Html.ImageGetter {
             .build()
     }
 
-    override fun getDrawable(source: String): Drawable? {
-        val url =
-            when {
-                source.startsWith("http") -> source
-                source.startsWith("//") -> "https:$source"
-                else -> V2ex.client.resolveUrl(source)
-            }
-        cache.get(url)?.let { return it }
-        return try {
+    override fun getDrawable(source: String): Drawable? = cache.get(resolve(source))
+
+    /** 后台预取图片并写入缓存（IO 线程调用） */
+    fun prefetch(source: String) {
+        val url = resolve(source)
+        if (cache.get(url) != null) return
+        try {
             val request =
                 Request.Builder().url(url).header("User-Agent", V2exClient.USER_AGENT).get().build()
             okHttp.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return null
-                val bytes = response.body?.bytes() ?: return null
-                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
-                val drawable = BitmapDrawable(context.resources, scaleToWidth(bitmap, MAX_WIDTH_PX))
-                cache.put(url, drawable)
-                drawable
+                if (!response.isSuccessful) return
+                val bytes = response.body?.bytes() ?: return
+                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return
+                cache.put(url, BitmapDrawable(context.resources, scaleToWidth(bitmap, MAX_WIDTH_PX)))
             }
         } catch (_: Exception) {
-            null
+            // 预取失败保持无图显示
         }
     }
+
+    /** 提取 HTML 中所有 <img> 的 src，用于预取 */
+    fun extractUrls(html: String): List<String> =
+        Regex("<img[^>]*src=\"([^\"]+)\"").findAll(html).map { it.groupValues[1] }.toList()
+
+    private fun resolve(source: String): String =
+        when {
+            source.startsWith("http") -> source
+            source.startsWith("//") -> "https:$source"
+            else -> V2ex.client.resolveUrl(source)
+        }
 
     private fun scaleToWidth(bitmap: Bitmap, maxWidth: Int): Bitmap {
         if (bitmap.width <= maxWidth) return bitmap
