@@ -61,7 +61,6 @@ fun ProfileScreen(
     val profile by viewModel.profile.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
     val proxyConfig by viewModel.proxyConfig.collectAsState()
-    val domain by viewModel.domain.collectAsState()
     val notificationCount by viewModel.notificationCount.collectAsState()
     val checkingIn by viewModel.checkingIn.collectAsState()
     val message by viewModel.message.collectAsState()
@@ -187,8 +186,6 @@ fun ProfileScreen(
             }
 
             ProxyCard(config = proxyConfig, onSave = viewModel::saveProxy)
-
-            DomainCard(domain = domain, onSave = viewModel::saveDomain)
         }
     }
 }
@@ -213,45 +210,6 @@ private fun MenuRow(title: String, badge: Int?, onClick: () -> Unit) {
             )
         }
         Text(text = "›", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-/** 自定义域名设置（对应 V2Fun 的 ConfigureDomainScreen） */
-@Composable
-private fun DomainCard(domain: String?, onSave: (String) -> Unit) {
-    var input by remember(domain) { mutableStateOf(domain.orEmpty()) }
-
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = "自定义域名",
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("站点域名") },
-                placeholder = { Text("留空使用 www.v2ex.com") },
-                singleLine = true,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onSave(input) }, modifier = Modifier.weight(1f)) {
-                    Text("保存")
-                }
-                OutlinedButton(
-                    onClick = { onSave("") },
-                    enabled = domain != null,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("恢复默认")
-                }
-            }
-        }
     }
 }
 

@@ -405,4 +405,25 @@ class ParserTest {
         }
         File("../../tmp/diag_tree.txt").writeText(report.toString())
     }
+
+    /** 诊断：最热首帖样本的完整 parentId/引用分布（报告写入 tmp/diag_hot.txt） */
+    @Test
+    fun `diagnose hot first topic sample`() {
+        val sample = File("../../tmp/sample_hot1.html")
+        Assumptions.assumeTrue(sample.exists(), "tmp/ 下没有热帖样本，跳过")
+
+        val document = Jsoup.parse(sample.readText())
+        val replies = ReplyParser.parseReplies(document)
+        val sorted = replies.sortedBy { it.no }
+        val report = StringBuilder()
+        report.appendLine("parsed=${sorted.size}")
+        sorted.forEach { r ->
+            report.appendLine(
+                "no=${r.no} id=${r.id} parent=${r.parentId} " +
+                    "refs=${r.references.joinToString { q -> "${q.username}#${q.no ?: q.id}" }} " +
+                    "textLen=${r.text.length}"
+            )
+        }
+        File("../../tmp/diag_hot.txt").writeText(report.toString())
+    }
 }
