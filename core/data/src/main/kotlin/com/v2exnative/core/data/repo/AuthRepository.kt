@@ -73,6 +73,8 @@ class AuthRepository(private val client: V2exClient) {
         }
 
         if (isLogined(document)) {
+            // 确认会话主机：实测登录重定向链会在 www 下发会话 cookie，优先默认主机
+            client.adoptSessionHost(info.formOrigin)
             return SigninOutcome(need2fa = false, once = null, formOrigin = info.formOrigin)
         }
 
@@ -92,6 +94,7 @@ class AuthRepository(private val client: V2exClient) {
         if (!isLogined(document)) {
             throw V2exBizError("登录失败")
         }
+        client.adoptSessionHost(origin)
     }
 
     suspend fun signout(once: String?) {
@@ -102,6 +105,7 @@ class AuthRepository(private val client: V2exClient) {
             }
         }
         client.cookieJar.clear()
+        client.setSessionOrigin(null)
         client.profileStore.reset()
     }
 

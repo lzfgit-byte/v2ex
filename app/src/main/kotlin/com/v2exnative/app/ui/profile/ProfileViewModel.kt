@@ -16,6 +16,8 @@ import kotlinx.coroutines.launch
 
 class ProfileViewModel(private val settingsRepository: SettingsRepository) : ViewModel() {
 
+    // 登录态恢复由 MainActivity 启动时发起（resumeSession 幂等，重复调用不重复探测）
+
     val profile: StateFlow<Profile?> = V2ex.client.profileStore.profile
     val themeMode: StateFlow<ThemeMode> = settingsRepository.themeMode
 

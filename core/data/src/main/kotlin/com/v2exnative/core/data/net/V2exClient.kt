@@ -3,6 +3,10 @@ package com.v2exnative.core.data.net
 import android.content.Context
 import com.v2exnative.core.data.parse.MemberParser
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
@@ -33,9 +37,99 @@ class V2exClient(
     val cookieJar = PersistentCookieJar(context)
     val profileStore = ProfileStore()
 
-    /** 当前站点根地址：自定义域名优先，未设置时用默认站点 */
+    /**
+     * 登录会话主机：V2EX 的登录 cookie（PB3_SESSION）是 host-only 的，
+     * 登录发生在 302 后的边缘节点（如 edge.v2ex.com），之后所有请求必须发往
+     * 同一主机，否则 www 会话视为匿名、页面解析会把登录态清空。持久化以便重启续用。
+     */
+    private val sessionPrefs = context.getSharedPreferences("session", Context.MODE_PRIVATE)
+    private val _sessionOrigin =
+        MutableStateFlow(sessionPrefs.getString("origin", null)?.takeIf { isValidOrigin(it) })
+    val sessionOrigin: StateFlow<String?> = _sessionOrigin.asStateFlow()
+
+    init {
+        // 清掉非法的历史值（旧版本 2FA 路径曾写入 "null://null"），避免 baseUrl 指向非法地址
+        val stored = sessionPrefs.getString("origin", null)
+        if (stored != null && !isValidOrigin(stored)) {
+            sessionPrefs.edit().remove("origin").apply()
+        }
+    }
+
+    fun setSessionOrigin(origin: String?) {
+        val valid = origin != null && isValidOrigin(origin)
+        sessionPrefs.edit().putString("origin", if (valid) origin else null).apply()
+        _sessionOrigin.value = if (valid) origin else null
+    }
+
+    /** 会话主机必须是合法 http(s) origin；非法值（如空 baseUri 算出的 "null://null"）一律拒绝 */
+    private fun isValidOrigin(origin: String): Boolean =
+        try {
+            val uri = URI(origin)
+            (uri.scheme == "http" || uri.scheme == "https") && !uri.host.isNullOrBlank()
+        } catch (_: Exception) {
+            false
+        }
+
+    private var resumeAttempted = false
+
+    /**
+     * 重启后恢复登录态。实测 V2EX 登录重定向链会在默认主机 www 也下发会话 cookie，
+     * 因此先直接试 www 首页（会话在 www 即登录，无需固定主机）；www 匿名时再退回到
+     * 「/signin 302 边缘节点」的老探测路径（会话只存在于边缘主机的极端情况）。
+     */
+    suspend fun resumeSession() {
+        if (resumeAttempted) return
+        resumeAttempted = true
+        // 代理链路偶发瞬断（连接 000），重试一次避免误判为会话失效
+        repeat(2) { attempt ->
+            if (probeHome(DEFAULT_BASE_URL)) return
+            if (resumeOnce()) return
+            if (attempt == 0) delay(1500)
+        }
+    }
+
+    /** 登录成功后确认会话主机：www 已登录则用默认主机；否则尝试登录发生的主机 */
+    suspend fun adoptSessionHost(loginOrigin: String) {
+        if (probeHome(DEFAULT_BASE_URL)) return
+        if (probeHome(loginOrigin)) setSessionOrigin(loginOrigin)
+    }
+
+    /** 直接请求某主机首页并判断是否登录（handleHtml 顺带刷新 profileStore） */
+    private suspend fun probeHome(origin: String): Boolean =
+        try {
+            val request =
+                Request.Builder().url("$origin/").header("User-Agent", USER_AGENT).get().build()
+            okHttp.newCall(request).execute().use { handleResponse(it) }
+            profileStore.profile.value != null
+        } catch (_: Exception) {
+            false
+        }
+
+    /** 单次探测：www /signin 302 的边缘主机首页是否仍登录；是则持久化该主机 */
+    private suspend fun resumeOnce(): Boolean {
+        return try {
+            val request =
+                Request.Builder().url("$baseUrl/signin").header("User-Agent", USER_AGENT).get().build()
+            val location =
+                okHttpNoRedirect.newCall(request).execute().use { resp ->
+                    if (resp.code in 300..399) resp.header("Location") else null
+                }
+            if (location == null || !location.startsWith("http")) return false
+            val edgeOrigin = originOf(location)
+            if (probeHome(edgeOrigin)) {
+                setSessionOrigin(edgeOrigin)
+                true
+            } else {
+                false
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** 当前站点根地址：自定义域名 > 登录会话主机 > 默认站点 */
     val baseUrl: String
-        get() = domainStore.domain.value ?: DEFAULT_BASE_URL
+        get() = domainStore.domain.value ?: _sessionOrigin.value ?: DEFAULT_BASE_URL
 
     /** 代理选择器：连接时实时读取代理设置，公开给正文图片加载器复用 */
     val proxySelector: ProxySelector = SettingsProxySelector(proxyStore)
@@ -48,6 +142,9 @@ class V2exClient(
             .readTimeout(30, TimeUnit.SECONDS)
             .followRedirects(true)
             .build()
+
+    /** 不自动跟随重定向的克隆：用于读取 302 Location（恢复登录态探测） */
+    private val okHttpNoRedirect: OkHttpClient = okHttp.newBuilder().followRedirects(false).build()
 
     /** GET 页面并解析为 jsoup Document；自动处理 problem 区块、刷新登录态 */
     suspend fun getDocument(path: String, query: Map<String, String> = emptyMap()): Document =
@@ -64,8 +161,8 @@ class V2exClient(
         params: Map<String, String>,
         referer: String? = null,
     ): Document = withContext(Dispatchers.IO) {
-        val raw = postFormRaw(path, params, referer)
-        handleHtml(raw)
+        val (body, finalUrl) = executePost(path, params, referer)
+        handleHtml(body, finalUrl)
     }
 
     /** POST 表单，返回原始响应文本（用于响应为 JSON 的接口，如投票） */
@@ -73,24 +170,7 @@ class V2exClient(
         path: String,
         params: Map<String, String>,
         referer: String? = null,
-    ): String =
-        withContext(Dispatchers.IO) {
-            val url = buildUrl(path, emptyMap())
-            val form = FormBody.Builder()
-            params.forEach { (key, value) -> form.add(key, value) }
-            val builder =
-                Request.Builder().url(url).header("User-Agent", USER_AGENT).post(form.build())
-            referer?.let {
-                val ref = if (it.startsWith("http")) it else "$baseUrl$it"
-                builder.header("Referer", ref).header("Origin", originOf(url))
-            }
-            okHttp.newCall(builder.build()).execute().use { response ->
-                if (!response.isSuccessful) {
-                    throw V2exHttpException(response.code, response.message)
-                }
-                response.body?.string() ?: throw V2exBizError("空响应")
-            }
-        }
+    ): String = executePost(path, params, referer).first
 
     /** POST（查询参数拼在 URL 上、无表单体），如 /delete/notification/{id}?once= */
     suspend fun postWithQuery(
@@ -113,20 +193,32 @@ class V2exClient(
         referer: String? = null,
     ): Pair<Document, String> =
         withContext(Dispatchers.IO) {
+            val (body, finalUrl) = executePost(path, params, referer)
+            Pair(handleHtml(body, finalUrl), finalUrl)
+        }
+
+    /** 执行 POST 表单，返回（响应体, 最终 URL）；最终 URL 作为文档 baseUri，保证解析与登录态刷新基于真实响应主机 */
+    private suspend fun executePost(
+        path: String,
+        params: Map<String, String>,
+        referer: String?,
+    ): Pair<String, String> =
+        withContext(Dispatchers.IO) {
+            val url = buildUrl(path, emptyMap())
             val form = FormBody.Builder()
             params.forEach { (key, value) -> form.add(key, value) }
             val builder =
-                Request.Builder().url(buildUrl(path, emptyMap())).header("User-Agent", USER_AGENT)
-                    .post(form.build())
+                Request.Builder().url(url).header("User-Agent", USER_AGENT).post(form.build())
             referer?.let {
-                builder.header("Referer", "$baseUrl$referer").header("Origin", baseUrl)
+                val ref = if (it.startsWith("http")) it else "$baseUrl$it"
+                builder.header("Referer", ref).header("Origin", originOf(url))
             }
             okHttp.newCall(builder.build()).execute().use { response ->
                 if (!response.isSuccessful) {
                     throw V2exHttpException(response.code, response.message)
                 }
                 val body = response.body?.string() ?: throw V2exBizError("空响应")
-                Pair(handleHtml(body, response.request.url.toString()), response.request.url.toString())
+                body to response.request.url.toString()
             }
         }
 
@@ -326,6 +418,8 @@ private class SettingsProxySelector(private val proxyStore: ProxyStore) : ProxyS
 /** 从 URL 取 origin（scheme://host[:port]），用于 Referer/Origin 与登录提交主机 */
 internal fun originOf(url: String): String {
     val uri = URI(url)
+    val scheme = uri.scheme ?: return ""
+    val host = uri.host ?: return ""
     val port = uri.port
     val suffix =
         when {
@@ -334,5 +428,5 @@ internal fun originOf(url: String): String {
             port == 80 && uri.scheme == "http" -> ""
             else -> ":$port"
         }
-    return "${uri.scheme}://${uri.host}$suffix"
+    return "$scheme://$host$suffix"
 }
