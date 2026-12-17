@@ -10,6 +10,12 @@ import okhttp3.Request
 import okhttp3.Response
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
+import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.ProxySelector
+import java.net.SocketAddress
+import java.net.URI
 import java.util.concurrent.TimeUnit
 
 /**
@@ -18,14 +24,19 @@ import java.util.concurrent.TimeUnit
  */
 class V2exClient(
     context: Context,
+    proxyStore: ProxyStore,
     val baseUrl: String = DEFAULT_BASE_URL,
 ) {
     val cookieJar = PersistentCookieJar(context)
     val profileStore = ProfileStore()
 
+    /** 代理选择器：连接时实时读取代理设置，公开给正文图片加载器复用 */
+    val proxySelector: ProxySelector = SettingsProxySelector(proxyStore)
+
     private val okHttp: OkHttpClient =
         OkHttpClient.Builder()
             .cookieJar(cookieJar)
+            .proxySelector(proxySelector)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .followRedirects(true)
@@ -174,5 +185,21 @@ class V2exClient(
         const val USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    }
+}
+
+/** 按 [ProxyStore] 的当前设置选择代理；未启用时直连 */
+private class SettingsProxySelector(private val proxyStore: ProxyStore) : ProxySelector() {
+    override fun select(address: URI): List<Proxy> {
+        val config = proxyStore.config.value
+        return if (config.enabled && config.host.isNotEmpty() && config.port in 1..65535) {
+            listOf(Proxy(Proxy.Type.HTTP, InetSocketAddress(config.host, config.port)))
+        } else {
+            listOf(Proxy.NO_PROXY)
+        }
+    }
+
+    override fun connectFailed(address: URI, socketAddress: SocketAddress?, ioException: IOException?) {
+        // 连接失败由 OkHttp 常规错误处理抛出，这里无需额外动作
     }
 }

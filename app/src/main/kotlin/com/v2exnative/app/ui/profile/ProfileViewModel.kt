@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.v2exnative.app.settings.SettingsRepository
 import com.v2exnative.app.settings.ThemeMode
 import com.v2exnative.core.data.V2ex
+import com.v2exnative.core.data.net.ProxyStore
 import com.v2exnative.core.model.Profile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +16,7 @@ class ProfileViewModel(private val settingsRepository: SettingsRepository) : Vie
 
     val profile: StateFlow<Profile?> = V2ex.client.profileStore.profile
     val themeMode: StateFlow<ThemeMode> = settingsRepository.themeMode
+    val proxyConfig: StateFlow<ProxyStore.ProxyConfig> = V2ex.proxyStore.config
 
     private val _checkingIn = MutableStateFlow(false)
     val checkingIn: StateFlow<Boolean> = _checkingIn.asStateFlow()
@@ -50,6 +52,16 @@ class ProfileViewModel(private val settingsRepository: SettingsRepository) : Vie
                 _message.value = error.message ?: "退出登录失败"
             }
         }
+    }
+
+    fun saveProxy(enabled: Boolean, host: String, portText: String) {
+        val port = portText.trim().toIntOrNull()
+        if (enabled && (host.isBlank() || port == null || port !in 1..65535)) {
+            _message.value = "请输入有效的代理地址和端口"
+            return
+        }
+        V2ex.proxyStore.set(enabled, host, port ?: 0)
+        _message.value = "代理已保存，新连接立即生效"
     }
 
     fun clearMessage() {

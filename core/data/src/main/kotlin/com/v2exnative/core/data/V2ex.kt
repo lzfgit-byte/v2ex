@@ -1,6 +1,7 @@
 package com.v2exnative.core.data
 
 import android.content.Context
+import com.v2exnative.core.data.net.ProxyStore
 import com.v2exnative.core.data.net.V2exClient
 import com.v2exnative.core.data.repo.AuthRepository
 import com.v2exnative.core.data.repo.MemberRepository
@@ -19,6 +20,8 @@ object V2ex {
 
     lateinit var client: V2exClient
         private set
+    lateinit var proxyStore: ProxyStore
+        private set
     lateinit var authRepository: AuthRepository
         private set
     lateinit var topicRepository: TopicRepository
@@ -35,7 +38,8 @@ object V2ex {
         synchronized(this) {
             if (initialized) return
             val appContext = context.applicationContext
-            client = V2exClient(appContext)
+            proxyStore = ProxyStore(appContext)
+            client = V2exClient(appContext, proxyStore)
             authRepository = AuthRepository(client)
             topicRepository = TopicRepository(client)
             searchRepository = SearchRepository(client)

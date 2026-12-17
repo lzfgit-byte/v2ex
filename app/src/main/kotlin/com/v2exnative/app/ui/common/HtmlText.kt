@@ -165,6 +165,7 @@ class WebImageGetter(private val context: Context) : Html.ImageGetter {
 
     private val okHttp by lazy {
         OkHttpClient.Builder()
+            .proxySelector(V2ex.client.proxySelector)
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .build()
