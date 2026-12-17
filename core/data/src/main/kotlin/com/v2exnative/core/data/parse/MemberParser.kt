@@ -1,6 +1,7 @@
 package com.v2exnative.core.data.parse
 
 import com.v2exnative.core.model.Member
+import com.v2exnative.core.model.MemberReplyItem
 import com.v2exnative.core.model.Profile
 import com.v2exnative.core.model.Widget
 import org.jsoup.nodes.Document
@@ -16,14 +17,16 @@ object MemberParser {
 
     /** 解析余额区块（金/银/铜币） */
     fun parseBalance(document: Document, selector: String): Balance {
-        val balanceHtml = document.selectFirst(selector)?.html()
+        return extractBalance(document.selectFirst(selector)?.html())
+    }
 
+    /** 从余额区块 HTML 提取金/银/铜币（排行榜等逐行解析复用） */
+    fun extractBalance(balanceHtml: String?): Balance {
         fun extract(level: String): Int? {
             val match =
                 balanceHtml?.let { Regex("(\\d+)\\s<img\\ssrc=\"\\/static\\/img/$level").find(it) }
             return match?.groupValues?.get(1)?.toIntOrNull()
         }
-
         return Balance(extract("gold"), extract("silver"), extract("bronze"))
     }
 
@@ -85,10 +88,15 @@ object MemberParser {
             }
 
         return Member(
-            id = Regex("V2EX\\s第\\s(\\d+)").find(infoText)?.groupValues?.get(1)?.toIntOrNull(),
+            // 站点可能返回中文版或英文版页面（无 Cookie 时默认英文），两种都解析
+            id =
+                Regex("V2EX\\s第\\s(\\d+)").find(infoText)?.groupValues?.get(1)?.toIntOrNull()
+                    ?: Regex("V2EX\\smember\\s#(\\d+)").find(infoText)?.groupValues?.get(1)?.toIntOrNull(),
             username = username,
             avatar = profile?.selectFirst("img")?.attr("src")?.ifBlank { null },
-            created = Regex("加入于\\s(.+\\+08:00)").find(infoText)?.groupValues?.get(1),
+            created =
+                Regex("加入于\\s(.+\\+08:00)").find(infoText)?.groupValues?.get(1)
+                    ?: Regex("joined\\s+on\\s(.+\\+08:00)").find(infoText)?.groupValues?.get(1),
             activity =
                 document.selectFirst("a[href=\"/top/dau\"]")?.text()?.digitsOrNull(),
             online = document.selectFirst(".online") != null,
@@ -110,4 +118,31 @@ object MemberParser {
             bronze = balance.bronze,
         )
     }
+
+    /**
+     * 解析用户主页的回复列表（/member/{username}/replies）。
+     * 对应 V2Fun 的 parseMemberReplies：每条 = 所属帖子信息 + 回复内容。
+     */
+    fun parseMemberReplies(document: Document): List<MemberReplyItem> =
+        document.select("#Main .box .dock_area").mapNotNull { dockArea ->
+            val dock = dockArea.selectFirst("table tbody tr td") ?: return@mapNotNull null
+            // 回复内容在 dock_area 的下一个元素兄弟里（跳过空白文本节点）
+            val contentElement = dockArea.siblingElements().firstOrNull()?.selectFirst(".reply_content")
+            val content = contentElement?.html().orEmpty()
+
+            val grayLinks = dock.select(".gray a")
+            val topicLink = grayLinks.getOrNull(2) ?: return@mapNotNull null
+            val stub = TopicParser.parseTopicByATag(topicLink) ?: return@mapNotNull null
+
+            MemberReplyItem(
+                topicId = stub.id,
+                topicTitle = stub.title,
+                replyCount = stub.replyCount,
+                node = TopicParser.parseNodeByATag(grayLinks.getOrNull(1)),
+                memberUsername = grayLinks.getOrNull(0)?.text()?.trim().orEmpty(),
+                created = dock.selectFirst(".fr")?.text()?.trim().orEmpty(),
+                content = content,
+                parsedContent = ContentParser.parseBase64Text(content),
+            )
+        }
 }

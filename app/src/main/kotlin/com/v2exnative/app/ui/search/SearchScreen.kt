@@ -13,10 +13,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -47,11 +51,19 @@ import java.util.Locale
 @Composable
 fun SearchScreen(
     navController: NavController,
+    initialQuery: String? = null,
     viewModel: SearchViewModel = viewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val listState = rememberLazyListState()
+
+    // 深链带入的初始查询：自动提交一次
+    LaunchedEffect(initialQuery) {
+        val query = initialQuery ?: return@LaunchedEffect
+        viewModel.onQueryChange(query)
+        viewModel.submit(query)
+    }
 
     // 滚动到底自动加载下一页
     LaunchedEffect(listState) {
@@ -66,7 +78,18 @@ fun SearchScreen(
             }
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("搜索") }) }) { padding ->
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("搜索") },
+                navigationIcon = {
+                    IconButton(onClick = { navController.popBackStack() }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    }
+                },
+            )
+        },
+    ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -143,6 +166,9 @@ fun SearchScreen(
                             SearchHitItem(
                                 hit = state.results[index],
                                 onClick = { navController.navigate("topic/${state.results[index].id}") },
+                                onMemberClick = {
+                                    navController.navigate("member/${state.results[index].member}")
+                                },
                             )
                             HorizontalDivider()
                         }
@@ -169,7 +195,11 @@ fun SearchScreen(
 }
 
 @Composable
-private fun SearchHitItem(hit: SearchHit, onClick: () -> Unit) {
+private fun SearchHitItem(
+    hit: SearchHit,
+    onClick: () -> Unit,
+    onMemberClick: () -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -198,6 +228,8 @@ private fun SearchHitItem(hit: SearchHit, onClick: () -> Unit) {
                 text = hit.member,
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.clickable(onClick = onMemberClick),
             )
             formatDate(hit.createdMillis)?.let {
                 Text(

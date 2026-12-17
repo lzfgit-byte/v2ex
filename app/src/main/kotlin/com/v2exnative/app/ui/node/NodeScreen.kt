@@ -20,17 +20,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.v2exnative.app.ui.common.ErrorState
 import com.v2exnative.app.ui.common.FullScreenLoading
 import com.v2exnative.app.ui.common.TopicItem
 import com.v2exnative.app.ui.common.vmFactory
+import com.v2exnative.core.data.TopicFilter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,7 +47,13 @@ fun NodeScreen(
             factory = vmFactory { NodeViewModel(nodeName) },
         )
     val state by viewModel.uiState.collectAsState()
+    val blockRules by viewModel.blockRules.collectAsState()
     val listState = rememberLazyListState()
+
+    val (visibleTopics, blockedTopics) =
+        remember(state.topics, blockRules) {
+            TopicFilter.split(state.topics, blockRules)
+        }
 
     LaunchedEffect(listState) {
         snapshotFlow {
@@ -95,11 +104,25 @@ fun NodeScreen(
                     state = listState,
                     modifier = Modifier.padding(padding).fillMaxSize(),
                 ) {
-                    items(state.topics.size) { index ->
-                        val topic = state.topics[index]
+                    if (blockedTopics.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = "已按屏蔽规则隐藏 ${blockedTopics.size} 条帖子",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+                    items(visibleTopics.size) { index ->
+                        val topic = visibleTopics[index]
                         TopicItem(
                             topic = topic,
                             onClick = { navController.navigate("topic/${topic.id}") },
+                            onMemberClick =
+                                topic.member?.username?.let {
+                                    { navController.navigate("member/$it") }
+                                },
                         )
                         HorizontalDivider()
                     }

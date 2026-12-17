@@ -25,10 +25,14 @@ import java.util.concurrent.TimeUnit
 class V2exClient(
     context: Context,
     proxyStore: ProxyStore,
-    val baseUrl: String = DEFAULT_BASE_URL,
+    private val domainStore: DomainStore,
 ) {
     val cookieJar = PersistentCookieJar(context)
     val profileStore = ProfileStore()
+
+    /** 当前站点根地址：自定义域名优先，未设置时用默认站点 */
+    val baseUrl: String
+        get() = domainStore.domain.value ?: DEFAULT_BASE_URL
 
     /** 代理选择器：连接时实时读取代理设置，公开给正文图片加载器复用 */
     val proxySelector: ProxySelector = SettingsProxySelector(proxyStore)
@@ -81,6 +85,44 @@ class V2exClient(
                     throw V2exHttpException(response.code, response.message)
                 }
                 response.body?.string() ?: throw V2exBizError("空响应")
+            }
+        }
+
+    /** POST（查询参数拼在 URL 上、无表单体），如 /delete/notification/{id}?once= */
+    suspend fun postWithQuery(
+        path: String,
+        query: Map<String, String> = emptyMap(),
+        referer: String? = null,
+    ): Document =
+        withContext(Dispatchers.IO) {
+            val builder =
+                Request.Builder().url(buildUrl(path, query)).header("User-Agent", USER_AGENT)
+                    .post(FormBody.Builder().build())
+            referer?.let { builder.header("Referer", "$baseUrl$referer") }
+            okHttp.newCall(builder.build()).execute().use { handleResponse(it) }
+        }
+
+    /** POST 表单并返回（最终文档, 最终 URL）；用于依赖重定向目标的写操作（如发帖后跳 /t/{id}） */
+    suspend fun postFormRedirect(
+        path: String,
+        params: Map<String, String>,
+        referer: String? = null,
+    ): Pair<Document, String> =
+        withContext(Dispatchers.IO) {
+            val form = FormBody.Builder()
+            params.forEach { (key, value) -> form.add(key, value) }
+            val builder =
+                Request.Builder().url(buildUrl(path, emptyMap())).header("User-Agent", USER_AGENT)
+                    .post(form.build())
+            referer?.let {
+                builder.header("Referer", "$baseUrl$referer").header("Origin", baseUrl)
+            }
+            okHttp.newCall(builder.build()).execute().use { response ->
+                if (!response.isSuccessful) {
+                    throw V2exHttpException(response.code, response.message)
+                }
+                val body = response.body?.string() ?: throw V2exBizError("空响应")
+                Pair(handleHtml(body), response.request.url.toString())
             }
         }
 

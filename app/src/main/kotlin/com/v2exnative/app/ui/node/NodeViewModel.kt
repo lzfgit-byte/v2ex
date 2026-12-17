@@ -2,6 +2,7 @@ package com.v2exnative.app.ui.node
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.v2exnative.core.data.BlockRules
 import com.v2exnative.core.data.V2ex
 import com.v2exnative.core.model.Topic
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +25,9 @@ class NodeViewModel(private val nodeName: String) : ViewModel() {
 
     private val _uiState = MutableStateFlow(UiState(nodeName = nodeName))
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
+
+    /** 屏蔽规则（列表渲染前过滤） */
+    val blockRules: StateFlow<BlockRules> = V2ex.blockStore.rules
 
     init {
         load()

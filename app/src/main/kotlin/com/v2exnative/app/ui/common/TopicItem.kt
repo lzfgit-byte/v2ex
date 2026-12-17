@@ -34,6 +34,11 @@ fun TopicItem(
     topic: Topic,
     onClick: () -> Unit,
     onNodeClick: (() -> Unit)? = null,
+    onMemberClick: (() -> Unit)? = null,
+    /** 被屏蔽规则命中时置灰显示 */
+    dimmed: Boolean = false,
+    /** 置灰项下方的原因说明 */
+    subtitle: String? = null,
 ) {
     Row(
         modifier =
@@ -56,6 +61,9 @@ fun TopicItem(
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
+                color =
+                    if (dimmed) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.onSurface,
             )
             Spacer(Modifier.height(4.dp))
             Row(
@@ -74,13 +82,16 @@ fun TopicItem(
                             else Modifier,
                     )
                 }
-                topic.member?.username?.let {
+                topic.member?.username?.let { username ->
                     Text(
-                        text = it,
+                        text = username,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier =
+                            if (onMemberClick != null) Modifier.clickable(onClick = onMemberClick)
+                            else Modifier,
                     )
                 }
                 topic.lastTouched?.let {
@@ -90,6 +101,14 @@ fun TopicItem(
                         fontSize = 12.sp,
                     )
                 }
+            }
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
         }
         Column(

@@ -129,6 +129,10 @@ fun TopicDetailScreen(
                                     topic.node?.let { node ->
                                         { navController.navigate("node/${node.name}") }
                                     },
+                                onMemberClick =
+                                    topic.member?.username?.let { username ->
+                                        { navController.navigate("member/$username") }
+                                    },
                             )
                         }
                         item {
@@ -160,6 +164,9 @@ fun TopicDetailScreen(
                         ReplyItem(
                             reply = state.replies[index],
                             onThank = { viewModel.thankReply(state.replies[index].id) },
+                            onMemberClick = {
+                                navController.navigate("member/${state.replies[index].member.username}")
+                            },
                             onInternalLinkClick = { href ->
                                 handleInternalLink(href, navController, context)
                             },
@@ -189,7 +196,11 @@ fun TopicDetailScreen(
 }
 
 @Composable
-private fun TopicHeader(topic: Topic, onNodeClick: (() -> Unit)?) {
+private fun TopicHeader(
+    topic: Topic,
+    onNodeClick: (() -> Unit)?,
+    onMemberClick: (() -> Unit)?,
+) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
         verticalAlignment = Alignment.Top,
@@ -197,7 +208,10 @@ private fun TopicHeader(topic: Topic, onNodeClick: (() -> Unit)?) {
         AsyncImage(
             model = topic.member?.avatar,
             contentDescription = topic.member?.username,
-            modifier = Modifier.size(44.dp).clip(CircleShape),
+            modifier =
+                Modifier.size(44.dp)
+                    .clip(CircleShape)
+                    .then(if (onMemberClick != null) Modifier.clickable(onClick = onMemberClick) else Modifier),
         )
         Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
             Text(
@@ -210,12 +224,15 @@ private fun TopicHeader(topic: Topic, onNodeClick: (() -> Unit)?) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                topic.member?.username?.let {
+                topic.member?.username?.let { username ->
                     Text(
-                        text = it,
+                        text = username,
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Medium,
+                        modifier =
+                            if (onMemberClick != null) Modifier.clickable(onClick = onMemberClick)
+                            else Modifier,
                     )
                 }
                 topic.node?.let { node ->
@@ -310,6 +327,7 @@ private fun ActionRow(
 private fun ReplyItem(
     reply: Reply,
     onThank: () -> Unit,
+    onMemberClick: () -> Unit,
     onInternalLinkClick: (String) -> Unit,
 ) {
     Row(
@@ -319,7 +337,10 @@ private fun ReplyItem(
         AsyncImage(
             model = reply.member.avatar,
             contentDescription = reply.member.username,
-            modifier = Modifier.size(30.dp).clip(CircleShape),
+            modifier =
+                Modifier.size(30.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onMemberClick),
         )
         Column(modifier = Modifier.padding(start = 10.dp).weight(1f)) {
             Row(
@@ -333,7 +354,7 @@ private fun ReplyItem(
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 180.dp),
+                    modifier = Modifier.widthIn(max = 180.dp).clickable(onClick = onMemberClick),
                 )
                 if (reply.op) BadgeChip("OP")
                 if (reply.mod) BadgeChip("MOD")

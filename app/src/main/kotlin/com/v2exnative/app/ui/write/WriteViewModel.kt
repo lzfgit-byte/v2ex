@@ -1,0 +1,108 @@
+package com.v2exnative.app.ui.write
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.v2exnative.core.data.V2ex
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** 发帖：对应 V2Fun 的 topicRouter.write + 草稿持久化（topicDraftAtom） */
+class WriteViewModel(context: Context) : ViewModel() {
+
+    data class UiState(
+        val title: String = "",
+        val nodeName: String = "",
+        val content: String = "",
+        val submitting: Boolean = false,
+        val error: String? = null,
+    )
+
+    private val prefs =
+        context.applicationContext.getSharedPreferences("topic_draft", Context.MODE_PRIVATE)
+
+    private val _uiState = MutableStateFlow(loadDraft())
+    val uiState: StateFlow<UiState> = _uiState.asStateFlow()
+
+    /** 发布成功事件：新帖 id（UI 消费后跳转详情页） */
+    private val _published = MutableSharedFlow<Long>(extraBufferCapacity = 1)
+    val published: SharedFlow<Long> = _published.asSharedFlow()
+
+    private fun loadDraft(): UiState =
+        UiState(
+            title = prefs.getString("title", "").orEmpty(),
+            nodeName = prefs.getString("node", "").orEmpty(),
+            content = prefs.getString("content", "").orEmpty(),
+        )
+
+    fun onTitleChange(value: String) {
+        _uiState.update { it.copy(title = value, error = null) }
+        saveDraft()
+    }
+
+    fun onNodeChange(value: String) {
+        _uiState.update { it.copy(nodeName = value, error = null) }
+        saveDraft()
+    }
+
+    fun onContentChange(value: String) {
+        _uiState.update { it.copy(content = value, error = null) }
+        saveDraft()
+    }
+
+    fun submit() {
+        val state = _uiState.value
+        if (state.submitting) return
+        val title = state.title.trim()
+        val nodeName = state.nodeName.trim()
+        val content = state.content.trim()
+        if (title.isEmpty() || nodeName.isEmpty()) {
+            _uiState.update { it.copy(error = "请填写节点和标题") }
+            return
+        }
+        val once = V2ex.client.profileStore.profile.value?.once
+        if (once.isNullOrEmpty()) {
+            _uiState.update { it.copy(error = "登录态缺失，请重新登录") }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(submitting = true, error = null) }
+            try {
+                val topicId =
+                    V2ex.topicRepository.write(
+                        title = title,
+                        content = content.ifBlank { null },
+                        nodeName = nodeName,
+                        syntax = "markdown",
+                        once = once,
+                    )
+                clearDraft()
+                _published.tryEmit(topicId)
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(submitting = false, error = error.message ?: "发帖失败")
+                }
+            }
+        }
+    }
+
+    private fun saveDraft() {
+        val state = _uiState.value
+        prefs.edit()
+            .putString("title", state.title)
+            .putString("node", state.nodeName)
+            .putString("content", state.content)
+            .apply()
+    }
+
+    private fun clearDraft() {
+        prefs.edit().clear().apply()
+    }
+}

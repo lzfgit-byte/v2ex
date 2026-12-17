@@ -90,7 +90,8 @@ class TopicRepository(private val client: V2exClient) {
     }
 
     /** 发布新帖 */
-    suspend fun write(title: String, content: String?, nodeName: String, syntax: String, once: String) {
+    /** 发布新帖：POST /write 成功后重定向到 /t/{id}，返回新帖 id */
+    suspend fun write(title: String, content: String?, nodeName: String, syntax: String, once: String): Long {
         val params = linkedMapOf(
             "title" to title,
             "node_name" to nodeName,
@@ -98,6 +99,8 @@ class TopicRepository(private val client: V2exClient) {
             "once" to once,
         )
         content?.let { params["content"] = it }
-        client.postForm("/write", params)
+        val (_, finalUrl) = client.postFormRedirect("/write", params, referer = "/write")
+        return Regex("/t/(\\d+)").find(finalUrl)?.groupValues?.get(1)?.toLongOrNull()
+            ?: throw V2exBizError("发帖失败")
     }
 }

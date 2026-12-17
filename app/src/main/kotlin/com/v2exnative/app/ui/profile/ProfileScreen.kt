@@ -1,6 +1,7 @@
 package com.v2exnative.app.ui.profile
 
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -60,6 +61,8 @@ fun ProfileScreen(
     val profile by viewModel.profile.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
     val proxyConfig by viewModel.proxyConfig.collectAsState()
+    val domain by viewModel.domain.collectAsState()
+    val notificationCount by viewModel.notificationCount.collectAsState()
     val checkingIn by viewModel.checkingIn.collectAsState()
     val message by viewModel.message.collectAsState()
     val context = LocalContext.current
@@ -171,7 +174,83 @@ fun ProfileScreen(
                 )
             }
 
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                HorizontalDivider()
+                MenuRow(
+                    title = "消息通知",
+                    badge = currentProfile?.myNotification,
+                    onClick = { navController.navigate("notifications") },
+                )
+                MenuRow(title = "社区排行", badge = null, onClick = { navController.navigate("rank") })
+                MenuRow(title = "屏蔽规则", badge = null, onClick = { navController.navigate("blocks") })
+                HorizontalDivider()
+            }
+
             ProxyCard(config = proxyConfig, onSave = viewModel::saveProxy)
+
+            DomainCard(domain = domain, onSave = viewModel::saveDomain)
+        }
+    }
+}
+
+/** 「更多」入口行：消息通知 / 社区排行 / 屏蔽规则 */
+@Composable
+private fun MenuRow(title: String, badge: Int?, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = title, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        if (badge != null && badge > 0) {
+            Text(
+                text = badge.toString(),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(end = 8.dp),
+            )
+        }
+        Text(text = "›", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** 自定义域名设置（对应 V2Fun 的 ConfigureDomainScreen） */
+@Composable
+private fun DomainCard(domain: String?, onSave: (String) -> Unit) {
+    var input by remember(domain) { mutableStateOf(domain.orEmpty()) }
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = "自定义域名",
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+                value = input,
+                onValueChange = { input = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("站点域名") },
+                placeholder = { Text("留空使用 www.v2ex.com") },
+                singleLine = true,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { onSave(input) }, modifier = Modifier.weight(1f)) {
+                    Text("保存")
+                }
+                OutlinedButton(
+                    onClick = { onSave("") },
+                    enabled = domain != null,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("恢复默认")
+                }
+            }
         }
     }
 }

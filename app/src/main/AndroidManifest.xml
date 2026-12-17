@@ -18,6 +18,14 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- 深链：v2exnative://topic/123、v2exnative://member/lives、
+                 v2exnative://node/deals、v2exnative://search?q=关键字 -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="v2exnative" />
+            </intent-filter>
         </activity>
     </application>
 

@@ -167,6 +167,171 @@ class ParserTest {
         assertTrue(result!!.contains("(测试)"))
     }
 
+    @Test
+    fun `parse notifications`() {
+        val html =
+            """
+            <div id="notifications">
+              <div class="cell" id="n_9001">
+                <table>
+                  <tr>
+                    <td><a href="/member/alice"><img src="https://cdn.example.com/a.png" alt="alice"/></a></td>
+                    <td>
+                      <a href="/member/alice">alice</a>感谢了<a href="/t/1001#reply3">Test Topic</a> 的帖子
+                      <span class="node" onclick="ignoreTopic(1001, 555)"><a href="/go/tech">Tech</a></span>
+                      <div class="payload"><p>Nice post</p></div>
+                      <span class="snow">2 小时前</span>
+                    </td>
+                  </tr>
+                </table>
+              </div>
+            </div>
+            """.trimIndent()
+
+        val notices = com.v2exnative.core.data.parse.NotificationParser.parseNotifications(Jsoup.parse(html))
+
+        assertEquals(1, notices.size)
+        val notice = notices[0]
+        assertEquals(9001L, notice.id)
+        assertEquals("alice", notice.member.username)
+        assertEquals(1001L, notice.topicId)
+        assertEquals("Test Topic", notice.topicTitle)
+        assertEquals("感谢了", notice.prevActionText)
+        assertEquals("的帖子", notice.nextActionText)
+        assertEquals("2 小时前", notice.created)
+        assertEquals("555", notice.once)
+        assertTrue(notice.contentHtml!!.contains("Nice post"))
+    }
+
+    @Test
+    fun `parse member replies`() {
+        val html =
+            """
+            <div id="Main">
+              <div class="box">
+                <div class="dock_area">
+                  <table>
+                    <tbody>
+                      <tr>
+                        <td>
+                          <div class="gray">
+                            <a href="/member/alice">alice</a> ·
+                            <a href="/go/tech">Tech</a> ·
+                            <a href="/t/1001#reply3">Test Topic</a>
+                          </div>
+                          <div class="fr">2 小时前</div>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="reply_area">
+                  <div class="reply_content"><p>content here</p></div>
+                </div>
+              </div>
+            </div>
+            """.trimIndent()
+
+        val replies = com.v2exnative.core.data.parse.MemberParser.parseMemberReplies(Jsoup.parse(html))
+
+        assertEquals(1, replies.size)
+        val reply = replies[0]
+        assertEquals(1001L, reply.topicId)
+        assertEquals("Test Topic", reply.topicTitle)
+        assertEquals(3, reply.replyCount)
+        assertEquals("tech", reply.node?.name)
+        assertEquals("alice", reply.memberUsername)
+        assertEquals("2 小时前", reply.created)
+        assertTrue(reply.content.contains("content here"))
+    }
+
+    @Test
+    fun `parse rank entries`() {
+        val html =
+            """
+            <div id="Main">
+              <div class="box">
+                <div class="inner">
+                  <table>
+                    <tr>
+                      <td><a href="/member/alice"><img src="https://cdn.example.com/a.png" alt="alice"/></a></td>
+                      <td>
+                        <div class="f12">motto text</div>
+                        <div class="gray"><a href="https://example.com">example.com</a></div>
+                        <div class="fade">12345</div>
+                      </td>
+                      <td>
+                        <div class="balance_area">5 <img src="/static/img/gold"/> 3 <img src="/static/img/silver"/></div>
+                      </td>
+                    </tr>
+                  </table>
+                </div>
+              </div>
+            </div>
+            """.trimIndent()
+
+        val entries = com.v2exnative.core.data.parse.RankParser.parseRank(Jsoup.parse(html))
+
+        assertEquals(1, entries.size)
+        val entry = entries[0]
+        assertEquals("alice", entry.username)
+        assertEquals("https://cdn.example.com/a.png", entry.avatar)
+        assertEquals("motto text", entry.motto)
+        assertEquals("https://example.com", entry.website)
+        assertEquals(12345, entry.id)
+        assertEquals(5, entry.gold)
+        assertEquals(3, entry.silver)
+    }
+
+    @Test
+    fun `parse member page in english`() {
+        // 无 Cookie 时站点返回英文版：V2EX member #N / joined on ...
+        val html =
+            """
+            <div id="Main">
+              <div class="box">
+                <div class="cell">
+                  <img src="https://cdn.example.com/a.png"/>
+                  <span class="bigger">hello motto</span>
+                  <span class="gray">V2EX member #553650, joined on 2021-08-17 23:16:52 +08:00<div class="sep5"></div>Today's activity rank <a href="/top/dau">21357</a></span>
+                </div>
+              </div>
+            </div>
+            """.trimIndent()
+
+        val member = com.v2exnative.core.data.parse.MemberParser.parseMember(Jsoup.parse(html), "lives")
+
+        assertEquals(553650, member.id)
+        assertEquals("2021-08-17 23:16:52 +08:00", member.created)
+        assertEquals(21357, member.activity)
+        assertEquals("hello motto", member.motto)
+    }
+
+    @Test
+    fun `topic filter splits by keywords and nodes`() {
+        val topics = listOf(
+            com.v2exnative.core.model.Topic(
+                id = 1, title = "免费推广广告", node = com.v2exnative.core.model.NodeRef("dev", "Developer"),
+            ),
+            com.v2exnative.core.model.Topic(
+                id = 2, title = "正常帖子", node = com.v2exnative.core.model.NodeRef("tech", "Tech"),
+            ),
+            com.v2exnative.core.model.Topic(
+                id = 3, title = "另一个", node = com.v2exnative.core.model.NodeRef("dev", "Developer"),
+            ),
+        )
+
+        val rules = com.v2exnative.core.data.BlockRules(
+            keywords = listOf("广告"), nodeNames = listOf("dev"),
+        )
+        val (visible, blocked) = com.v2exnative.core.data.TopicFilter.split(topics, rules)
+
+        assertEquals(listOf(2L), visible.map { it.id })
+        assertEquals(listOf(1L, 3L), blocked.map { it.topic.id })
+        assertTrue(blocked[0].reasons.any { it.contains("广告") })
+        assertTrue(blocked[1].reasons.any { it.contains("Developer") })
+    }
+
     /** 真实页面样本验证：tmp/ 下的样本不提交仓库，存在时才运行 */
     @Test
     fun `parse real topic sample when available`() {

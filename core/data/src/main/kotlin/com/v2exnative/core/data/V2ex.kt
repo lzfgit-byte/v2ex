@@ -1,11 +1,14 @@
 package com.v2exnative.core.data
 
 import android.content.Context
+import com.v2exnative.core.data.net.DomainStore
 import com.v2exnative.core.data.net.ProxyStore
 import com.v2exnative.core.data.net.V2exClient
 import com.v2exnative.core.data.repo.AuthRepository
 import com.v2exnative.core.data.repo.MemberRepository
 import com.v2exnative.core.data.repo.NodeRepository
+import com.v2exnative.core.data.repo.NotificationRepository
+import com.v2exnative.core.data.repo.RankRepository
 import com.v2exnative.core.data.repo.SearchRepository
 import com.v2exnative.core.data.repo.TopicRepository
 
@@ -22,6 +25,10 @@ object V2ex {
         private set
     lateinit var proxyStore: ProxyStore
         private set
+    lateinit var domainStore: DomainStore
+        private set
+    lateinit var blockStore: BlockStore
+        private set
     lateinit var authRepository: AuthRepository
         private set
     lateinit var topicRepository: TopicRepository
@@ -32,6 +39,10 @@ object V2ex {
         private set
     lateinit var memberRepository: MemberRepository
         private set
+    lateinit var notificationRepository: NotificationRepository
+        private set
+    lateinit var rankRepository: RankRepository
+        private set
 
     fun init(context: Context) {
         if (initialized) return
@@ -39,12 +50,16 @@ object V2ex {
             if (initialized) return
             val appContext = context.applicationContext
             proxyStore = ProxyStore(appContext)
-            client = V2exClient(appContext, proxyStore)
+            domainStore = DomainStore(appContext)
+            blockStore = BlockStore(appContext)
+            client = V2exClient(appContext, proxyStore, domainStore)
             authRepository = AuthRepository(client)
             topicRepository = TopicRepository(client)
             searchRepository = SearchRepository(client)
             nodeRepository = NodeRepository(client)
             memberRepository = MemberRepository(client)
+            notificationRepository = NotificationRepository(client)
+            rankRepository = RankRepository(client)
             initialized = true
         }
     }

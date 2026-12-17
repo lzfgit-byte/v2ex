@@ -1,16 +1,17 @@
 package com.v2exnative.app
 
+import android.net.Uri
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavController
@@ -22,12 +23,24 @@ import androidx.navigation.compose.rememberNavController
 import com.v2exnative.app.settings.SettingsRepository
 import com.v2exnative.app.ui.home.HomeScreen
 import com.v2exnative.app.ui.login.LoginScreen
+import com.v2exnative.app.ui.member.MemberScreen
 import com.v2exnative.app.ui.node.NodeScreen
+import com.v2exnative.app.ui.notification.NotificationsScreen
 import com.v2exnative.app.ui.profile.ProfileScreen
+import com.v2exnative.app.ui.rank.RankScreen
 import com.v2exnative.app.ui.search.SearchScreen
 import com.v2exnative.app.ui.topic.TopicDetailScreen
+import com.v2exnative.app.ui.write.WriteScreen
+import com.v2exnative.app.ui.block.BlockListScreen
+import kotlinx.coroutines.flow.MutableStateFlow
 
-private val TAB_ROUTES = setOf("home", "search", "profile")
+/** 深链待处理路由：MainActivity 写入，导航层消费后清空 */
+object DeepLinkHolder {
+    val pendingRoute = MutableStateFlow<String?>(null)
+}
+
+/** 底部导航仅保留「首页 / 我的」；搜索移到首页标题栏 */
+private val TAB_ROUTES = setOf("home", "profile")
 
 fun NavController.switchTab(route: String) {
     navigate(route) {
@@ -37,11 +50,42 @@ fun NavController.switchTab(route: String) {
     }
 }
 
+/** 解析 v2exnative:// 深链为应用内路由（对应 V2Fun 的 LinkingConfiguration） */
+fun deepLinkRoute(uri: Uri): String? {
+    val segments = uri.pathSegments.filter { it.isNotEmpty() }
+    return when (uri.host?.lowercase()) {
+        "topic" -> segments.firstOrNull()?.let { "topic/$it" }
+        "member" -> segments.firstOrNull()?.let { "member/${Uri.decode(it)}" }
+        "node" -> segments.firstOrNull()?.let { "node/${Uri.decode(it)}" }
+        "search" ->
+            uri.getQueryParameter("q")?.let { "search/${Uri.encode(it)}" }
+                ?: segments.firstOrNull()?.let { "search/${Uri.encode(it)}" }
+        else ->
+            when (segments.firstOrNull()) {
+                "t" -> segments.getOrNull(1)?.let { "topic/$it" }
+                "go" -> segments.getOrNull(1)?.let { "node/${Uri.decode(it)}" }
+                "member" -> segments.getOrNull(1)?.let { "member/${Uri.decode(it)}" }
+                "search" -> segments.getOrNull(1)?.let { "search/${Uri.encode(it)}" }
+                else -> null
+            }
+    }
+}
+
 @Composable
 fun V2exNativeApp(settingsRepository: SettingsRepository) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+
+    // 消费深链：启动或运行中收到 v2exnative:// 链接时跳转
+    LaunchedEffect(navController) {
+        DeepLinkHolder.pendingRoute.collect { route ->
+            if (route != null) {
+                DeepLinkHolder.pendingRoute.value = null
+                navController.navigate(route)
+            }
+        }
+    }
 
     Scaffold(
         bottomBar = {
@@ -52,12 +96,6 @@ fun V2exNativeApp(settingsRepository: SettingsRepository) {
                         onClick = { navController.switchTab("home") },
                         icon = { Icon(Icons.Default.Home, contentDescription = "首页") },
                         label = { Text("首页") },
-                    )
-                    NavigationBarItem(
-                        selected = currentRoute == "search",
-                        onClick = { navController.switchTab("search") },
-                        icon = { Icon(Icons.Default.Search, contentDescription = "搜索") },
-                        label = { Text("搜索") },
                     )
                     NavigationBarItem(
                         selected = currentRoute == "profile",
@@ -76,6 +114,10 @@ fun V2exNativeApp(settingsRepository: SettingsRepository) {
         ) {
             composable("home") { HomeScreen(navController) }
             composable("search") { SearchScreen(navController) }
+            composable("search/{query}") { entry ->
+                val query = entry.arguments?.getString("query")?.let { Uri.decode(it) }
+                SearchScreen(navController, initialQuery = query)
+            }
             composable("profile") { ProfileScreen(navController, settingsRepository) }
             composable("topic/{topicId}") { entry ->
                 val topicId = entry.arguments?.getString("topicId")?.toLongOrNull() ?: 0L
@@ -85,6 +127,14 @@ fun V2exNativeApp(settingsRepository: SettingsRepository) {
                 val nodeName = entry.arguments?.getString("nodeName").orEmpty()
                 NodeScreen(nodeName, navController)
             }
+            composable("member/{username}") { entry ->
+                val username = entry.arguments?.getString("username").orEmpty()
+                MemberScreen(username, navController)
+            }
+            composable("notifications") { NotificationsScreen(navController) }
+            composable("rank") { RankScreen(navController) }
+            composable("blocks") { BlockListScreen(navController) }
+            composable("write") { WriteScreen(navController) }
             composable("login") { LoginScreen(navController) }
         }
     }

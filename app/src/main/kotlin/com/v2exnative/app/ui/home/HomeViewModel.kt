@@ -2,11 +2,15 @@ package com.v2exnative.app.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.v2exnative.core.data.BlockRules
 import com.v2exnative.core.data.V2ex
 import com.v2exnative.core.model.Topic
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -60,6 +64,19 @@ class HomeViewModel : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+
+    /** 登录态（控制发帖入口） */
+    val loggedIn: StateFlow<Boolean> =
+        V2ex.client.profileStore.profile
+            .map { it != null }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.Eagerly,
+                V2ex.client.profileStore.profile.value != null,
+            )
+
+    /** 屏蔽规则（列表渲染前过滤） */
+    val blockRules: StateFlow<BlockRules> = V2ex.blockStore.rules
 
     init {
         loadTab(0)

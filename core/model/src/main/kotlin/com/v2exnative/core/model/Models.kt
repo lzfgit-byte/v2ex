@@ -97,6 +97,48 @@ data class PageData<T>(
     val list: List<T>,
 )
 
+/** 消息通知（/notifications 页面解析） */
+data class Notice(
+    val id: Long,
+    val member: MemberRef,
+    val topicId: Long? = null,
+    val topicTitle: String? = null,
+    /** 动作描述片段，如「感谢了」「提及了你」 */
+    val prevActionText: String? = null,
+    val nextActionText: String? = null,
+    val created: String? = null,
+    /** 通知载荷（回复内容等），原始 HTML */
+    val contentHtml: String? = null,
+    /** 删除通知所需令牌 */
+    val once: String? = null,
+)
+
+/** 用户主页的回复条目（/member/{username}/replies） */
+data class MemberReplyItem(
+    val topicId: Long,
+    val topicTitle: String,
+    val replyCount: Int,
+    val node: NodeRef? = null,
+    val memberUsername: String,
+    val created: String,
+    val content: String,
+    val parsedContent: String? = null,
+)
+
+/** 排行榜条目（/top/rich 财富榜、/top/player 消费榜） */
+data class RankEntry(
+    val username: String,
+    val avatar: String? = null,
+    val motto: String? = null,
+    val website: String? = null,
+    val id: Int? = null,
+    /** 消费榜的消耗文本（铜币等） */
+    val costText: String? = null,
+    val gold: Int? = null,
+    val silver: Int? = null,
+    val bronze: Int? = null,
+)
+
 /** 当前登录用户信息（从页面右侧栏解析） */
 data class Profile(
     val username: String,

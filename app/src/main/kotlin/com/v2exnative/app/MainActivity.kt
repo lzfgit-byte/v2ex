@@ -1,5 +1,6 @@
 package com.v2exnative.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -18,6 +19,7 @@ class MainActivity : ComponentActivity() {
 
         V2ex.init(this)
         val settingsRepository = SettingsRepository(this)
+        handleDeepLink(intent)
 
         setContent {
             val themeMode by settingsRepository.themeMode.collectAsState()
@@ -31,5 +33,16 @@ class MainActivity : ComponentActivity() {
                 V2exNativeApp(settingsRepository)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleDeepLink(intent)
+    }
+
+    private fun handleDeepLink(intent: Intent?) {
+        val uri = intent?.data ?: return
+        deepLinkRoute(uri)?.let { DeepLinkHolder.pendingRoute.value = it }
     }
 }
