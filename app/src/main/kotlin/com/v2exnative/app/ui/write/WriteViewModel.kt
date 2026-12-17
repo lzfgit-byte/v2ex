@@ -56,9 +56,9 @@ class WriteViewModel(context: Context) : ViewModel() {
         saveDraft()
     }
 
-    /** 图片上传成功：把直链追加进正文（与脚本 insert(" link ") 一致） */
+    /** 图片上传成功：以 Markdown 图片语法追加进正文（网页端与本应用均渲染为图） */
     fun appendImage(link: String) {
-        onContentChange(_uiState.value.content + " $link ")
+        onContentChange(_uiState.value.content + " ![img](" + link + ") ")
     }
 
     fun reportError(message: String) {

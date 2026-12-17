@@ -530,7 +530,7 @@ private fun ReplyBox(
             ImageUploadButton(
                 onUploaded = { link ->
                     uploadError = null
-                    content = content + " $link "
+                    content = content + " ![img](" + link + ") "
                 },
                 onError = { uploadError = it },
             )
