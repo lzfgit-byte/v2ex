@@ -81,7 +81,8 @@ class V2exClient(
             val builder =
                 Request.Builder().url(url).header("User-Agent", USER_AGENT).post(form.build())
             referer?.let {
-                builder.header("Referer", "$baseUrl$referer").header("Origin", baseUrl)
+                val ref = if (it.startsWith("http")) it else "$baseUrl$it"
+                builder.header("Referer", ref).header("Origin", originOf(url))
             }
             okHttp.newCall(builder.build()).execute().use { response ->
                 if (!response.isSuccessful) {
@@ -125,7 +126,7 @@ class V2exClient(
                     throw V2exHttpException(response.code, response.message)
                 }
                 val body = response.body?.string() ?: throw V2exBizError("空响应")
-                Pair(handleHtml(body), response.request.url.toString())
+                Pair(handleHtml(body, response.request.url.toString()), response.request.url.toString())
             }
         }
 
@@ -221,8 +222,10 @@ class V2exClient(
         if (path.startsWith("http")) path else "$baseUrl$path"
 
     private fun buildUrl(path: String, query: Map<String, String>): String {
-        val builder = StringBuilder(baseUrl)
-        builder.append(if (path.startsWith("/")) path else "/$path")
+        val full =
+            if (path.startsWith("http")) path
+            else baseUrl + (if (path.startsWith("/")) path else "/$path")
+        val builder = StringBuilder(full)
         if (query.isNotEmpty()) {
             builder.append('?')
             builder.append(
@@ -239,17 +242,23 @@ class V2exClient(
             throw V2exHttpException(response.code, response.message)
         }
         val body = response.body?.string() ?: throw V2exBizError("空响应")
-        return handleHtml(body)
+        return handleHtml(body, response.request.url.toString())
     }
 
-    private fun handleHtml(body: String): Document {
-        val document = Jsoup.parse(body)
+    /** 解析 HTML 但不抛 problem（登录 2FA 页自带"请输入验证码"提示） */
+    fun parseDocument(body: String, baseUri: String): Document =
+        handleHtml(body, baseUri, throwOnProblem = false)
+
+    private fun handleHtml(body: String, baseUri: String = "", throwOnProblem: Boolean = true): Document {
+        val document = Jsoup.parse(body, baseUri)
 
         // 站点 problem 区块视为业务错误（与 V2Fun 的响应拦截器一致）
-        val problem =
-            document.selectFirst("#Main > div.box > div.problem > ul > li")?.text()?.trim()
-        if (!problem.isNullOrEmpty()) {
-            throw V2exBizError(problem)
+        if (throwOnProblem) {
+            val problem =
+                document.selectFirst("#Main > div.box > div.problem > ul > li")?.text()?.trim()
+            if (!problem.isNullOrEmpty()) {
+                throw V2exBizError(problem)
+            }
         }
 
         // 顺带刷新登录态（与 V2Fun 的 updateProfile 一致）
@@ -312,4 +321,18 @@ private class SettingsProxySelector(private val proxyStore: ProxyStore) : ProxyS
     override fun connectFailed(address: URI, socketAddress: SocketAddress?, ioException: IOException?) {
         // 连接失败由 OkHttp 常规错误处理抛出，这里无需额外动作
     }
+}
+
+/** 从 URL 取 origin（scheme://host[:port]），用于 Referer/Origin 与登录提交主机 */
+internal fun originOf(url: String): String {
+    val uri = URI(url)
+    val port = uri.port
+    val suffix =
+        when {
+            port == -1 -> ""
+            port == 443 && uri.scheme == "https" -> ""
+            port == 80 && uri.scheme == "http" -> ""
+            else -> ":$port"
+        }
+    return "${uri.scheme}://${uri.host}$suffix"
 }

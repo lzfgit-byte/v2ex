@@ -2,13 +2,16 @@ package com.v2exnative.core.data.repo
 
 import com.v2exnative.core.data.net.V2exBizError
 import com.v2exnative.core.data.net.V2exClient
+import com.v2exnative.core.data.net.originOf
 import org.jsoup.nodes.Document
 
 /**
  * 登录/账号：对应 V2Fun 的 authRouter + memberRouter.checkin。
  *
- * V2EX 登录是表单 + Cookie 会话，字段名从登录页动态解析
- * （用户名/密码/验证码输入框的 name 可能变化）。
+ * V2EX 登录是表单 + Cookie 会话。注意：GET /signin 会 302 到边缘节点
+ * （如 edge.v2ex.com），表单字段名 hash、once 与验证码都绑定在该边缘会话上；
+ * 因此提交必须发往文档所在主机（baseUri 的 origin），验证码也必须从同一会话拉取，
+ * 否则服务器一律判为验证码错误（或 CSRF 过期）。
  */
 class AuthRepository(private val client: V2exClient) {
 
@@ -19,47 +22,32 @@ class AuthRepository(private val client: V2exClient) {
         val usernameHash: String?,
         val passwordHash: String?,
         val codeHash: String?,
+        /** 登录页文档所在主机 origin（302 后的边缘节点） */
+        val formOrigin: String,
     )
 
-    data class SigninOutcome(val need2fa: Boolean, val once: String?)
+    data class SigninOutcome(val need2fa: Boolean, val once: String?, val formOrigin: String)
 
     suspend fun signinInfo(): SigninInfo {
         val document = client.getDocument("/signin")
-        val captcha = document.selectFirst("#captcha-image")?.attr("src")
-
+        val formInputs = document.select("form input")
+        val textInputs = formInputs.filter { it.attr("type") == "text" }
+        val passwordInput = formInputs.firstOrNull { it.attr("type") == "password" }
         val onceInput =
-            document.selectFirst(
-                "#Main > div.box > div.cell > form > table > tbody > tr:nth-child(4) > td:nth-child(2) > input[type=\"hidden\"]:nth-child(1)"
-            )
-                ?: document.selectFirst("form input[name=\"once\"]")
-                ?: document.selectFirst("form input[type=\"hidden\"]")
+            formInputs.firstOrNull { it.attr("type") == "hidden" && it.attr("name") == "once" }
+
+        // abs:src 以文档 baseUri（边缘主机）解析，保证验证码与表单同会话
+        val captcha = document.selectFirst("#captcha-image")?.attr("abs:src")
 
         return SigninInfo(
             isLimit = captcha.isNullOrEmpty(),
             captchaUrl =
-                captcha?.ifEmpty { null }?.let { "${client.baseUrl}$it?now=${System.currentTimeMillis()}" },
+                captcha?.ifEmpty { null }?.let { "$it?now=${System.currentTimeMillis()}" },
             once = onceInput?.attr("value")?.ifEmpty { null },
-            usernameHash =
-                document
-                    .selectFirst(
-                        "#Main > div.box > div.cell > form > table > tbody > tr:nth-child(1) > td:nth-child(2) > input"
-                    )
-                    ?.attr("name")
-                    ?.ifEmpty { null },
-            passwordHash =
-                document
-                    .selectFirst(
-                        "#Main > div.box > div.cell > form > table > tbody > tr:nth-child(2) > td:nth-child(2) > input"
-                    )
-                    ?.attr("name")
-                    ?.ifEmpty { null },
-            codeHash =
-                document
-                    .selectFirst(
-                        "#Main > div.box > div.cell > form > table > tbody > tr:nth-child(3) > td:nth-child(2) > input"
-                    )
-                    ?.attr("name")
-                    ?.ifEmpty { null },
+            usernameHash = textInputs.getOrNull(0)?.attr("name")?.ifEmpty { null },
+            passwordHash = passwordInput?.attr("name")?.ifEmpty { null },
+            codeHash = textInputs.getOrNull(1)?.attr("name")?.ifEmpty { null },
+            formOrigin = originOf(document.baseUri()),
         )
     }
 
@@ -71,28 +59,36 @@ class AuthRepository(private val client: V2exClient) {
         info.once?.let { params["once"] = it }
         params["username"] = username.trim()
 
-        val document = client.postForm("/signin", params, referer = "/signin")
+        val signinUrl = "${info.formOrigin}/signin"
+        val raw = client.postFormRaw(signinUrl, params, referer = signinUrl)
+        // 2FA 页会带 problem 提示（"请输入验证码"），不能在此抛错，需先看 otp_code
+        val document = client.parseDocument(raw, signinUrl)
 
         if (document.selectFirst("#otp_code") != null) {
-            return SigninOutcome(
-                need2fa = true,
-                once = document.selectFirst("input[name=\"once\"]")?.attr("value")?.ifEmpty { null },
-            )
+            val once =
+                document.select("form input")
+                    .firstOrNull { it.attr("type") == "hidden" && it.attr("name") == "once" }
+                    ?.attr("value")?.ifEmpty { null }
+            return SigninOutcome(need2fa = true, once = once, formOrigin = info.formOrigin)
         }
 
         if (isLogined(document)) {
-            return SigninOutcome(need2fa = false, once = null)
+            return SigninOutcome(need2fa = false, once = null, formOrigin = info.formOrigin)
         }
 
+        val problem =
+            document.selectFirst("#Main > div.box > div.problem > ul > li")?.text()?.trim()
         val hasCaptcha = document.selectFirst("#captcha-image") != null
         throw V2exBizError(
-            if (hasCaptcha) "登录失败"
-            else "由于当前 IP 在短时间内的登录尝试次数太多，目前暂时不能继续尝试。"
+            problem
+                ?: if (hasCaptcha) "登录失败"
+                else "由于当前 IP 在短时间内的登录尝试次数太多，目前暂时不能继续尝试。"
         )
     }
 
-    suspend fun twoStepSignin(code: String, once: String) {
-        val document = client.postForm("/2fa", mapOf("code" to code, "once" to once), referer = "/2fa")
+    suspend fun twoStepSignin(code: String, once: String, origin: String) {
+        val url = "$origin/2fa"
+        val document = client.postForm(url, mapOf("code" to code, "once" to once), referer = url)
         if (!isLogined(document)) {
             throw V2exBizError("登录失败")
         }

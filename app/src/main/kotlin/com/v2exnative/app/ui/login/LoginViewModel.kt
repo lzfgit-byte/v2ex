@@ -27,6 +27,8 @@ class LoginViewModel : ViewModel() {
         val error: String? = null,
         /** 非空表示进入两步验证（2FA）步骤 */
         val twoStepOnce: String? = null,
+        /** 2FA 页所在边缘主机 origin */
+        val twoStepOrigin: String? = null,
         val success: Boolean = false,
     )
 
@@ -35,7 +37,8 @@ class LoginViewModel : ViewModel() {
 
     fun loadInfo() {
         viewModelScope.launch {
-            _uiState.update { it.copy(loadingInfo = true, error = null) }
+            // 不清除 error：登录失败后刷新验证码时保留服务器返回的原因，供界面展示
+            _uiState.update { it.copy(loadingInfo = true) }
             try {
                 val info = V2ex.authRepository.signinInfo()
                 val captcha =
@@ -80,7 +83,13 @@ class LoginViewModel : ViewModel() {
                 val outcome =
                     V2ex.authRepository.signin(state.username, state.password, state.code, info)
                 if (outcome.need2fa) {
-                    _uiState.update { it.copy(submitting = false, twoStepOnce = outcome.once) }
+                    _uiState.update {
+                        it.copy(
+                            submitting = false,
+                            twoStepOnce = outcome.once,
+                            twoStepOrigin = outcome.formOrigin,
+                        )
+                    }
                 } else {
                     _uiState.update { it.copy(submitting = false, success = true) }
                 }
@@ -97,12 +106,13 @@ class LoginViewModel : ViewModel() {
     fun submit2fa() {
         val state = _uiState.value
         val once = state.twoStepOnce ?: return
+        val origin = state.twoStepOrigin ?: return
         if (state.submitting) return
 
         viewModelScope.launch {
             _uiState.update { it.copy(submitting = true, error = null) }
             try {
-                V2ex.authRepository.twoStepSignin(state.twoStepCode, once)
+                V2ex.authRepository.twoStepSignin(state.twoStepCode, once, origin)
                 _uiState.update { it.copy(submitting = false, success = true) }
             } catch (error: Exception) {
                 _uiState.update {
