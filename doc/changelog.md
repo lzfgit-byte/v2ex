@@ -4,10 +4,10 @@
 
 ---
 
-### 2026-12-18 · 文档建立：doc/ 目录（本提交）
+### 2026-12-18 22:24 · `5473642` docs: 建立 doc 目录（设计/修改日志/规则），主 README 增加文档索引
 
-- 新增 `doc/design.md`（架构与关键设计决策）、`doc/changelog.md`（本日志）、`doc/rules.md`（提交/代码/调试约定）、`doc/README.md`（索引）。
-- 主 README 增加文档索引链接。
+- 新增 `doc/design.md`（架构分层、数据流、关键技术决策）、`doc/changelog.md`（本日志）、`doc/rules.md`（提交/代码/调试约定）、`doc/README.md`（索引）。
+- 主 README 增加「文档」索引章节。
 
 ### 2026-12-18 22:21 · `32429a6` docs: README 补充登录会话机制、本地存储与真机调试章节，更新模块结构
 
