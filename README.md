@@ -28,7 +28,10 @@ V2EX 的 Android 原生客户端（Kotlin + Jetpack Compose），是 V2Fun（Rea
 │   ├── parse     TopicParser / ReplyParser / MemberParser / ContentParser
 │   └── repo      Auth / Topic / Search(SOV2EX) / Node / Member 仓储
 └── app           Compose UI 壳层
-    └── ui        home / topic / search / node / profile / login
+    ├── ui        home / topic / write / search / node / member / notification
+    │             / rank / block / proxy / login / profile
+    ├── settings  主题模式等本地设置
+    └── theme     浅色/深色主题
 ```
 
 ## 已迁移的功能（首轮）
@@ -80,6 +83,35 @@ V2EX 的 Android 原生客户端（Kotlin + Jetpack Compose），是 V2Fun（Rea
 | Cookie 持久化修复 | Cookie 值本身含 `\|` 分隔符（如 `2\|1:0\|…`），旧序列化重启读回字段错位损坏；改为值 Base64 编码 + 版本前缀（旧格式整体丢弃、要求重新登录一次）；CookieJar 按主机/父域匹配返回 cookie，域级 cookie（`.v2ex.com` 的 A2/A2O）此前根本不会随请求发送 |
 | 登录会话持久与恢复 | 2FA 路径曾以空 baseUri 解析文档、把非法主机（`null://null`）写进会话主机，重启后所有请求发往非法地址、首页与我的全部报错；现启动时清除非法历史值、POST 文档解析带最终 URL 作 baseUri；冷启动自动恢复登录态：实测登录重定向链会在 www 下发会话 cookie，故优先直接试 www 首页，www 匿名时才退回「/signin 302 边缘节点」探测；登录成功后同样先确认会话主机再决定是否固定 |
 
+## 登录与会话机制
+
+V2EX 登录完全靠 Cookie 会话（无 token API），本应用逐层复刻：
+
+| 环节 | 行为 |
+|---|---|
+| 登录表单 | `GET /signin` 会 302 到边缘节点（如 `edge.v2ex.com`）；表单字段名（hash）、`once` 令牌与验证码都绑定在该边缘会话上。因此登录页文档以最终 URL 作 baseUri 解析、验证码按 `abs:src` 从同会话拉取、表单提交发往文档所在主机 |
+| 两步验证 | 开启 2FA 的账号提交后进入 `/2fa` 页（`#otp_code` 表单）；2FA 提交同样发往下发会话的主机 |
+| 会话主机确认 | 登录成功后先探测默认主机 `www.v2ex.com` 首页：实测登录重定向链会在 www 下发会话 cookie，www 已登录即用默认主机；仅当 www 匿名时才退回「/signin 302 边缘节点」探测并固定会话主机（持久化于 `session` prefs，启动时清除非法历史值） |
+| 冷启动恢复 | 应用启动即 `resumeSession()` 按上述方式恢复登录态；代理链路瞬断重试一次，失败保持匿名、不阻塞主流程 |
+| 登录态刷新 | 每个 HTML 响应都尝试从右侧栏刷新登录态（余额、通知等）；页面出现登录链接（匿名页）时清空登录态，与 V2Fun 的响应拦截器一致 |
+| 退出登录 | 清空 cookie、会话主机与本机登录态 |
+
+Cookie 持久化在 `v2ex_cookies` prefs：版本前缀 `v2` + 每行一个 cookie，字段以竖线分隔（名称、Base64 编码的值、域、路径、过期时间、secure、hostOnly、httpOnly）。Cookie 值本身可能含 `|`（如 `2|1:0|…`），故值必须 Base64 编码；旧版本未编码的值在重启读回时字段错位损坏，因此旧格式数据读取时整体丢弃（需重新登录一次）。CookieJar 按主机/父域匹配返回，保证域级 cookie（`.v2ex.com` 的 A2/A2O）随请求发送。
+
+## 本地存储
+
+全部状态保存在本机 SharedPreferences，无其他持久化：
+
+| prefs 文件 | 内容 |
+|---|---|
+| `v2ex_cookies` | 持久化 cookie（格式见「登录与会话机制」） |
+| `session` | 会话主机 origin（使用默认 www 时为空） |
+| `proxy` | 代理启用开关 / 地址 / 端口 |
+| `settings` | 主题模式（跟随系统 / 浅色 / 深色） |
+| `blocks` | 屏蔽规则：标题关键词 + 节点黑名单 |
+| `topic_draft` | 发帖草稿自动保存 |
+| `domain` | 自定义站点域名（底层保留，暂无 UI 入口） |
+
 ## 尚未迁移（后续迭代）
 
 - 编辑/追加已发帖子（发帖已迁移，edit/append 未做）
@@ -105,7 +137,37 @@ sdk.dir=<Android SDK 路径>
 
 解析器测试使用合成样本；若 `tmp/` 下存在真实页面样本（`tmp/` 已 gitignore，不入库），会额外用真实结构做验证。
 
+## 真机安装与调试
+
+无线 adb 安装到真机（本项目调试机为联想手机，serial 为 mDNS 名）：
+
+```sh
+adb connect <手机IP>:<端口>            # 或经 adb mdns services 选择设备
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am force-stop com.v2exnative
+adb shell am start -n com.v2exnative/.app.MainActivity
+```
+
+注意：applicationId 是 `com.v2exnative`，而 Activity 全限定名为 `com.v2exnative.app.MainActivity`，组件需写 `com.v2exnative/.app.MainActivity`。
+
+深链验证：
+
+```sh
+adb shell am start -a android.intent.action.VIEW -d "v2exnative://topic/123" com.v2exnative
+```
+
+debug 包可调试，可用 `run-as` 直接读本地数据排查登录态：
+
+```sh
+adb exec-out screencap -p > screen.png
+adb shell run-as com.v2exnative cat shared_prefs/session.xml
+adb shell run-as com.v2exnative cat shared_prefs/v2ex_cookies.xml
+```
+
+网络说明：应用所有请求经应用内配置的代理（我的 → 网络代理）；调试时可指向 PC 上的 HTTP 代理（如 FlClash），并用同一代理的 curl 复现请求做对照。
+
 ## 说明
 
 - 应用仅抓取公开页面，不存储用户密码；登录态仅以 Cookie 形式持久化在本机。
 - 站点结构变化时，解析器（`core/data/parse`）是唯一需要修改的地方，UI 层不感知。
+- V2EX 对登录有速率限制：同一 IP 连续验证码失败多次后会暂时禁止登录（「短时间内登录尝试次数太多」），服务器 problem 文案会展示在登录页；验证码与 2FA 验证码需在设备上手动输入。
