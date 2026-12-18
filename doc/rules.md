@@ -1,0 +1,34 @@
+# 约定与规则
+
+## 提交与文档
+
+- **一个功能/修复一个提交**：主题中文，按需带 `feat:` / `fix:` / `docs:` / `chore:` 前缀；无关重构不混入功能提交。
+- 每次修改同步三处：
+  1. 主 [README](../README.md) 功能表（按轮次追加表格行，机制类说明写入对应章节）；
+  2. [changelog.md](changelog.md) 记一条（日期、哈希、主题、变更要点；新在上）；
+  3. 架构或关键决策变化时更新 [design.md](design.md)，约定变化时更新本文。
+- 文档自身也是交付物：用户可见的机制（会话、存储、调试命令）写主 README；工程内部知识写 doc/。
+
+## 代码
+
+- 工程约定与 `ghs-mobile-android` 一致：Compose Material3、单 Activity + Navigation Compose、每屏 ViewModel + UiState data class + StateFlow。
+- 模块边界：`core/model` 纯 JVM；`core/data` 为 Android 库；UI 壳层只认识 model。
+- 解析器只放 `core/data/parse`；站点结构变化只改这里。baseUri 必须带响应最终 URL。
+- 写操作依赖的 `once` 令牌在解析时提取、POST 时回传。
+- Cookie 持久化格式带版本前缀；格式变化时升前缀并整体丢弃旧数据（用户重登一次可接受）。
+- 会话主机持久化前校验为合法 http(s) origin；非法历史值启动时清除。
+- SharedPreferences 按关注点分文件，不混存。
+- 解析器改动后跑 `:core:data:testDebugUnitTest`；`tmp/` 真实样本（gitignore）存在时额外验证。
+
+## 真机与调试
+
+- 无线 adb 安装（调试机为联想手机，serial 为 mDNS 名）；设备全部流量走应用内代理（我的 → 网络代理），调试时指向 PC 的 HTTP 代理（FlClash），并用同一代理的 curl 复现请求对照。
+- 构建环境（本机）：`JAVA_HOME` 指向项目内 `tmp/fakejdk`、`GRADLE_USER_HOME` 指向 `.gradle-home`，使用 `.gradle-home/gradle-dist/gradle-8.9/bin/gradle.bat`。
+- 启动组件为 `com.v2exnative/.app.MainActivity`（applicationId 与包名不同，易错）。
+- 深链测试前先 `am force-stop`；截图用 `adb exec-out screencap -p`。
+- debug 包可 `run-as com.v2exnative cat shared_prefs/…` 直接读本地状态排查。
+- 验证码与 2FA 验证码在手机上手动输入（adb 输入丢大小写）；避免盲目重试验证码提交（V2EX 按 IP 限速登录）。
+
+## 功能范围
+
+- 迁移目标为 V2Fun 功能集；每轮迁移在 README 与 changelog 留痕；未迁移项集中在 README「尚未迁移（后续迭代）」。

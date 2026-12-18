@@ -4,6 +4,12 @@ V2EX 的 Android 原生客户端（Kotlin + Jetpack Compose），是 V2Fun（Rea
 
 > V2EX 没有公开的内容 API，本应用与 V2Fun 一样：**抓取 V2EX 页面 HTML 并用 jsoup 解析**，登录态靠 Cookie 会话维护。
 
+## 文档
+
+- [doc/design.md](doc/design.md)：架构分层、数据流与关键技术决策
+- [doc/changelog.md](doc/changelog.md)：每次修改的日志（新在上）
+- [doc/rules.md](doc/rules.md)：提交、代码、真机调试与文档约定
+
 ## 技术栈
 
 与 `ghs-mobile-android` 的约定保持一致：
