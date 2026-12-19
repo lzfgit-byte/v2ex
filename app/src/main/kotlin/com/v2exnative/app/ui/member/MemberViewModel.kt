@@ -57,6 +57,10 @@ class MemberViewModel(private val username: String) : ViewModel() {
             try {
                 val member = V2ex.memberRepository.byUsername(username)
                 val topics = V2ex.memberRepository.topics(username, 1)
+                // 顺带加载用户标签（V2Next 约定：存站点记事本条目）；不阻塞页面
+                if (V2ex.client.profileStore.profile.value != null) {
+                    viewModelScope.launch { runCatching { V2ex.tagRepository.refresh() } }
+                }
                 _uiState.update {
                     it.copy(
                         member = member,

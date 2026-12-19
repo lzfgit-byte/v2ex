@@ -51,6 +51,7 @@ import com.v2exnative.app.ui.common.ErrorState
 import com.v2exnative.app.ui.common.FullScreenLoading
 import com.v2exnative.app.ui.common.HtmlText
 import com.v2exnative.app.ui.common.TopicItem
+import com.v2exnative.app.ui.common.UserTagChips
 import com.v2exnative.app.ui.common.openExternal
 import com.v2exnative.app.ui.common.vmFactory
 import com.v2exnative.core.model.MemberReplyItem
@@ -235,6 +236,8 @@ private fun MemberHeader(
                             Text(text = "● 在线", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
                         }
                     }
+                    // 用户名旁的用户标签（V2Next 约定，存站点记事本）：可增删
+                    UserTagChips(username = member.username, showAdd = true)
                     member.motto?.let {
                         Text(
                             text = it,

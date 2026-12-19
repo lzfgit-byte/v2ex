@@ -75,6 +75,7 @@ import com.v2exnative.app.ui.common.HtmlText
 import com.v2exnative.app.ui.common.ImageUploadButton
 import com.v2exnative.app.ui.common.NodeTagChip
 import com.v2exnative.app.ui.common.PrimaryPillButton
+import com.v2exnative.app.ui.common.UserTagChips
 import com.v2exnative.app.ui.common.handleInternalLink
 import com.v2exnative.app.ui.common.vmFactory
 import com.v2exnative.core.data.V2ex
@@ -326,6 +327,10 @@ private fun TopicHeader(
                     Spacer(Modifier.width(8.dp))
                     NodeTagChip(title = node.title, onClick = onNodeClick)
                 }
+            }
+            // 用户名旁的用户标签（V2Next 约定，存站点记事本）：头部可增删
+            topic.member?.username?.let { username ->
+                UserTagChips(username = username, showAdd = true)
             }
             Spacer(Modifier.height(4.dp))
             Row(
@@ -671,6 +676,8 @@ private fun ReplyItem(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            // 用户名旁的用户标签（仅展示；增删入口在帖子头部/用户页）
+            UserTagChips(username = reply.member.username, showAdd = false)
 
             if (depth > 0) {
                 reply.references.firstOrNull()?.let { reference ->

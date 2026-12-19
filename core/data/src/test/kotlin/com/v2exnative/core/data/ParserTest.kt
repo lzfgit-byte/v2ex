@@ -374,6 +374,62 @@ class ParserTest {
     }
 
     @Test
+    fun `parse tag note content with prefix and json`() {
+        // 站点真实格式：正文 = "--用户标签--" + 单行 JSON（与 V2Next 脚本共用）
+        val content = "--用户标签--{\"wweerrgtc\":[\"粉红\"],\"sodulty\":[\"蠢蛋\",\"笨蛋\"]}"
+        val tags = com.v2exnative.core.data.parse.TagParser.parseNoteContent(content)
+
+        assertEquals(listOf("粉红"), tags["wweerrgtc"])
+        assertEquals(listOf("蠢蛋", "笨蛋"), tags["sodulty"])
+    }
+
+    @Test
+    fun `tag parse tolerates missing prefix and malformed json`() {
+        assertEquals(
+            emptyMap<String, List<String>>(),
+            com.v2exnative.core.data.parse.TagParser.parseNoteContent("--config--{}"),
+        )
+        assertEquals(
+            emptyMap<String, List<String>>(),
+            com.v2exnative.core.data.parse.TagParser.parseNoteContent("--用户标签--not json"),
+        )
+        // 仅前缀（空标签）：空表
+        assertEquals(
+            emptyMap<String, List<String>>(),
+            com.v2exnative.core.data.parse.TagParser.parseNoteContent("--用户标签--"),
+        )
+    }
+
+    @Test
+    fun `serialize tags drops empty lists and round trips`() {
+        val tags = mapOf("alice" to listOf("好人"), "bob" to emptyList<String>())
+        val content = com.v2exnative.core.data.parse.TagParser.serializeTags(tags)
+
+        assertTrue(content.startsWith("--用户标签--"))
+        assertEquals(
+            mapOf("alice" to listOf("好人")),
+            com.v2exnative.core.data.parse.TagParser.parseNoteContent(content),
+        )
+    }
+
+    /** 真实样本：tmp/imgtest 下的记事本列表页应能找到标签条目（存在时才运行） */
+    @Test
+    fun `find tag note in real notes list sample`() {
+        val sample = File("../../tmp/imgtest/notes_auth.html")
+        Assumptions.assumeTrue(sample.exists(), "没有真实记事本页样本，跳过")
+
+        val notes =
+            com.v2exnative.core.data.parse.NotesParser.parseNoteList(Jsoup.parse(sample.readText()))
+        val tagNote =
+            notes.firstOrNull {
+                it.title.contains(com.v2exnative.core.data.parse.TagParser.NOTE_PREFIX)
+            }
+
+        assertTrue(tagNote != null)
+        assertEquals(72698L, tagNote!!.id)
+    }
+
+    @Test
     fun `parse member page in english`() {
         // 无 Cookie 时站点返回英文版：V2EX member #N / joined on ...
         val html =
