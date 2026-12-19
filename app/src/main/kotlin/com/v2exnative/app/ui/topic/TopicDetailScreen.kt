@@ -676,8 +676,8 @@ private fun ReplyItem(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            // 用户名旁的用户标签（仅展示；增删入口在帖子头部/用户页）
-            UserTagChips(username = reply.member.username, showAdd = false)
+            // 用户名旁的用户标签：回复行同样可新建/删除（与头部、用户页一致）
+            UserTagChips(username = reply.member.username, showAdd = true)
 
             if (depth > 0) {
                 reply.references.firstOrNull()?.let { reference ->
