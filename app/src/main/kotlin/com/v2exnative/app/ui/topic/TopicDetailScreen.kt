@@ -92,6 +92,7 @@ import com.v2exnative.app.ui.common.SharedImageCache
 import com.v2exnative.app.ui.common.WebImageGetter
 import com.v2exnative.app.ui.common.HtmlText
 import com.v2exnative.app.ui.common.ImageUploadButton
+import com.v2exnative.app.ui.common.LoadingPlaceholderDrawable
 import com.v2exnative.app.ui.common.NodeTagChip
 import com.v2exnative.app.ui.common.PrimaryPillButton
 import com.v2exnative.app.ui.common.UserTagChips
@@ -710,20 +711,27 @@ private fun ReplyComposerOverlay(
     }
 
     fun insertEmoticon(code: String, url: String) {
+        val at = caretAt()
+        // 缓存命中直接插真图；否则立即插占位小方块（不等待下载），后台下载完成后原位换真图
+        val cached = SharedImageCache.get(url)
+        val side = (16 * context.resources.displayMetrics.density).toInt()
+        val piece = SpannableStringBuilder(EMOTICON_PLACEHOLDER.toString())
+        val span = ImageSpan(cached ?: LoadingPlaceholderDrawable(side, side), code)
+        piece.setSpan(span, 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        editText.editableText.replace(at, at, piece)
+        editText.setSelection(at + 1)
+        if (cached != null) return
         scope.launch {
             val getter = WebImageGetter(context)
             val loaded = withContext(Dispatchers.IO) { getter.prefetch(url) }
             val drawable = if (loaded) SharedImageCache.get(url) else null
-            val at = caretAt()
-            if (drawable != null) {
-                val piece = SpannableStringBuilder(EMOTICON_PLACEHOLDER.toString())
-                piece.setSpan(ImageSpan(drawable, code), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                editText.editableText.replace(at, at, piece)
-                editText.setSelection(at + 1)
-            } else {
-                // 图未就绪退回插入文本码
-                editText.editableText.insert(at, code)
-                editText.setSelection(at + code.length)
+            if (drawable == null) return@launch
+            val text = editText.editableText
+            val start = text.getSpanStart(span)
+            val end = text.getSpanEnd(span)
+            if (start >= 0 && end > start) {
+                text.removeSpan(span)
+                text.setSpan(ImageSpan(drawable, code), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
         }
     }

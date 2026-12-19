@@ -536,7 +536,7 @@ class WebImageGetter(
  * 图片 loading 占位图：半透明灰底圆角矩形 + 居中弧线（转圈样式）。
  * 图片未就绪时顶替显示，拉取完成后重渲染替换为真实图片。
  */
-private class LoadingPlaceholderDrawable(
+internal class LoadingPlaceholderDrawable(
     private val widthPx: Int,
     private val heightPx: Int,
 ) : Drawable() {
