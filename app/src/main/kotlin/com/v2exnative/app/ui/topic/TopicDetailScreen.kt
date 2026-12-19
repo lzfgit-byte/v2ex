@@ -2,6 +2,7 @@ package com.v2exnative.app.ui.topic
 
 import android.content.Intent
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -108,6 +109,9 @@ fun TopicDetailScreen(
     var menuExpanded by remember { mutableStateOf(false) }
     var confirmThank by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+
+    // 评论面板打开时返回键先收起编辑面板（退出编辑），不直接退出帖子
+    BackHandler(enabled = composing) { composing = false }
 
     // 楼中楼：子回复紧跟父楼层缩进显示
     val replyNodes =
