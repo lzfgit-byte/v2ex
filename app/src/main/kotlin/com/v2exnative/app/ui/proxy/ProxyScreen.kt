@@ -90,7 +90,11 @@ fun ProxyScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(text = "启用代理", fontSize = 14.sp, modifier = Modifier.weight(1f))
-                        Switch(checked = enabled, onCheckedChange = { enabled = it })
+                        // 开关即生效：拨动后立即保存，避免「拨了开关但没点保存」时设置不生效
+                        Switch(
+                            checked = enabled,
+                            onCheckedChange = { if (viewModel.saveProxy(it, host, port)) enabled = it },
+                        )
                     }
                     OutlinedTextField(
                         value = host,
