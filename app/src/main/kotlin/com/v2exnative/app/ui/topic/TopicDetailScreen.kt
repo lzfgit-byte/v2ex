@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.outlined.ModeComment
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,6 +44,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -104,6 +106,7 @@ fun TopicDetailScreen(
     val listState = rememberLazyListState()
     var composing by remember { mutableStateOf(false) }
     var menuExpanded by remember { mutableStateOf(false) }
+    var confirmThank by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     // 楼中楼：子回复紧跟父楼层缩进显示
@@ -155,13 +158,32 @@ fun TopicDetailScreen(
                     },
                     onVoteUp = { viewModel.vote(true) },
                     onVoteDown = { viewModel.vote(false) },
-                    onThank = { viewModel.thank() },
+                    // 感谢前确认花费 10 铜币（与站点一致）；已感谢不再弹
+                    onThank = { if (!topic.thanked) confirmThank = true },
                     onLike = { viewModel.toggleLike() },
                     onIgnore = { viewModel.ignore(topic.ignored) },
                 )
             }
         },
     ) { padding ->
+        if (confirmThank) {
+            AlertDialog(
+                onDismissRequest = { confirmThank = false },
+                title = { Text("感谢") },
+                text = { Text("确认花费 10 个铜币感谢该主题？") },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            confirmThank = false
+                            viewModel.thank()
+                        }
+                    ) { Text("感谢") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmThank = false }) { Text("取消") }
+                },
+            )
+        }
         val errorMessage = state.error
         when {
             errorMessage != null && state.topic == null -> {
@@ -635,6 +657,7 @@ private fun ReplyItem(
     onInternalLinkClick: (String) -> Unit,
 ) {
     val indent = (16 + depth.coerceAtMost(3) * 14).dp
+    var confirmThank by remember { mutableStateOf(false) }
     Row(
         modifier =
             Modifier.fillMaxWidth()
@@ -723,7 +746,8 @@ private fun ReplyItem(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.clickable(onClick = onThank),
+                    // 感谢前确认花费 10 铜币（与站点一致）；已感谢不再弹
+                    modifier = Modifier.clickable { if (!reply.thanked) confirmThank = true },
                 ) {
                     Icon(
                         if (reply.thanked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
@@ -741,6 +765,21 @@ private fun ReplyItem(
                 }
             }
         }
+    }
+    if (confirmThank) {
+        AlertDialog(
+            onDismissRequest = { confirmThank = false },
+            title = { Text("感谢") },
+            text = {
+                Text("确认花费 10 个铜币向 @${reply.member.username} 的这条回复发送感谢？")
+            },
+            confirmButton = {
+                TextButton(onClick = { confirmThank = false; onThank() }) { Text("感谢") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmThank = false }) { Text("取消") }
+            },
+        )
     }
 }
 
