@@ -320,23 +320,25 @@ private fun TabRow(
                         Modifier.clickable { onSelect(tab.key) }
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
+                    // 选中板块与未选中明显区分：primary 色半粗 + 指示条；未选中灰 normal 无指示条
                     Text(
                         text = tab.title,
                         fontSize = 15.sp,
-                        fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                         color =
-                            if (active) MaterialTheme.colorScheme.onSurface
+                            if (active) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(3.dp))
+                    // 指示条固定宽：fillMaxWidth 在横向滚动无限宽约束下会塌成零宽（真机指示条不显示）
                     Box(
                         modifier =
-                            Modifier.fillMaxWidth()
+                            Modifier.width(24.dp)
                                 .height(3.dp)
                                 .clip(RoundedCornerShape(2.dp))
                                 .background(
-                                    if (active) MaterialTheme.colorScheme.onSurface else Color.Transparent
-                                )
+                                    if (active) MaterialTheme.colorScheme.primary else Color.Transparent
+                                ),
                     )
                 }
             }
