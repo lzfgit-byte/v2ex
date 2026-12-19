@@ -508,20 +508,21 @@ private fun TopicActionBar(
     }
 }
 
-/** 图标右上角计数角标 */
+/**
+ * 图标右侧计数（上标样式）。
+ * 此前角标用 surface 底色矩形贴在图标右上（align TopEnd），底色会盖掉图标右上四分之一
+ * （爱心右瓣 / 星星右角 / 气泡右缘被遮），表现为「图标展示不全」；改为右侧计数不遮图标。
+ */
 @Composable
-private fun CountBadge(count: Int, content: @Composable BoxScope.() -> Unit) {
-    Box {
+private fun CountBadge(count: Int, content: @Composable () -> Unit) {
+    Row(verticalAlignment = Alignment.Top) {
         content()
         if (count > 0) {
             Text(
                 text = "$count",
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier =
-                    Modifier.align(Alignment.TopEnd)
-                        .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(2.dp))
-                        .padding(horizontal = 2.dp),
+                modifier = Modifier.padding(start = 2.dp),
             )
         }
     }
