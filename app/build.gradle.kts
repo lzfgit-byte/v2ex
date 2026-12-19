@@ -32,6 +32,8 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            // release 用 debug 签名：与手机上已装调试包同签名，可直接覆盖安装
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
