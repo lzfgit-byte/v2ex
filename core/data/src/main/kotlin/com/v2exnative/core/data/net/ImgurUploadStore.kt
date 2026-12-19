@@ -14,7 +14,7 @@ import java.util.Locale
 /**
  * Imgur 上传记录（本机持久化）：应用匿名上传到 imgur（无账号），网站没有
  * 「我的上传」列表；每次上传成功记录时间 + 直链，供「图片上传记录」页查看
- * （点条目跳 imgur 网站查看该图）。
+ * （点条目应用内放大查看该图）。
  */
 class ImgurUploadStore(context: Context) {
 

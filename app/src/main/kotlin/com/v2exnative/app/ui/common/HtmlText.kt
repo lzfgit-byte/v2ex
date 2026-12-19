@@ -25,6 +25,7 @@ import android.view.View
 import android.widget.TextView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
@@ -168,15 +169,16 @@ fun HtmlText(
     }
 }
 
-/** 看图器状态：当前 HTML 块解析出的图片地址列表与打开位置 */
-private data class ImageViewState(val urls: List<String>, val index: Int)
+/** 看图器状态：图片地址列表与打开位置（正文图组、上传记录等复用） */
+data class ImageViewState(val urls: List<String>, val index: Int)
 
 /**
  * 全屏看图：双指缩放、双击 1x/2.5x 切换、未缩放时左右滑动切换同组图片、单击关闭。
  * 未缩放时等比占满屏幕且不裁剪（contain-fit）；图片按屏宽采样拉取（走应用代理设置），加载中转圈。
  */
+/** 全屏看图器：双击缩放、未缩放时左右滑动切换同组图片、单击关闭 */
 @Composable
-private fun ImageViewer(
+fun ImageViewer(
     state: ImageViewState,
     onIndexChange: (Int) -> Unit,
     onDismiss: () -> Unit,
@@ -199,7 +201,6 @@ private fun ImageViewer(
                     .background(Color.Black)
                     .pointerInput(state.index) {
                         // PointerInputScope（1.7.x）不是 CoroutineScope，并发手势需 coroutineScope 包裹
-                        var swipeAccum = 0f
                         coroutineScope {
                             launch {
                                 detectTapGestures(
@@ -218,18 +219,28 @@ private fun ImageViewer(
                                 detectTransformGestures { _, pan, zoom, _ ->
                                     val next = (scale * zoom).coerceIn(1f, 5f)
                                     scale = next
-                                    if (next > 1.01f) {
-                                        offset += pan
-                                        swipeAccum = 0f
-                                    } else {
-                                        // 未缩放时横向拖动切换图片
-                                        swipeAccum += pan.x
-                                        if (kotlin.math.abs(swipeAccum) > 120f) {
-                                            onIndexChange(state.index + if (swipeAccum < 0) 1 else -1)
-                                            swipeAccum = 0f
-                                        }
-                                    }
+                                    // 未缩放时横向拖动交给下方滑动检测切换图片，这里只负责缩放后平移
+                                    if (next > 1.01f) offset += pan
                                 }
+                            }
+                            launch {
+                                // 未缩放时横向滑动切换同组图片：抬手一次只切一张
+                                // （长拖动若边拖边切会连跳多张）
+                                var accum = 0f
+                                detectHorizontalDragGestures(
+                                    onDragStart = { accum = 0f },
+                                    onDragEnd = {
+                                        if (scale <= 1.01f && kotlin.math.abs(accum) > 120f) {
+                                            onIndexChange(state.index + if (accum < 0) 1 else -1)
+                                        }
+                                        accum = 0f
+                                    },
+                                    onDragCancel = { accum = 0f },
+                                    onHorizontalDrag = { change, dragAmount ->
+                                        change.consume()
+                                        if (scale <= 1.01f) accum += dragAmount
+                                    },
+                                )
                             }
                         }
                     },
