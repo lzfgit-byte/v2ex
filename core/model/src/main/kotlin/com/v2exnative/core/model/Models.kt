@@ -169,3 +169,12 @@ data class Profile(
     val myNotification: Int? = null,
     val once: String? = null,
 )
+
+/** 余额获取历史（/balance 页 table.data 一行） */
+data class BalanceEntry(
+    val time: String,
+    val type: String,
+    val amount: String,
+    val balanceAfter: String,
+    val description: String,
+)

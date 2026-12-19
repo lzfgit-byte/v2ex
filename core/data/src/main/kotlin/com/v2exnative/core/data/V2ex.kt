@@ -5,6 +5,7 @@ import com.v2exnative.core.data.net.DomainStore
 import com.v2exnative.core.data.net.ProxyStore
 import com.v2exnative.core.data.net.V2exClient
 import com.v2exnative.core.data.repo.AuthRepository
+import com.v2exnative.core.data.repo.BalanceRepository
 import com.v2exnative.core.data.repo.MemberRepository
 import com.v2exnative.core.data.repo.MyRepository
 import com.v2exnative.core.data.repo.NodeRepository
@@ -51,6 +52,7 @@ object V2ex {
     lateinit var notificationRepository: NotificationRepository
         private set
     lateinit var rankRepository: RankRepository
+    lateinit var balanceRepository: BalanceRepository
         private set
 
     fun init(context: Context) {
@@ -73,6 +75,7 @@ object V2ex {
             memberRepository = MemberRepository(client)
             notificationRepository = NotificationRepository(client)
             rankRepository = RankRepository(client)
+            balanceRepository = BalanceRepository(client)
             initialized = true
         }
     }

@@ -55,6 +55,7 @@ import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.v2exnative.app.settings.SettingsRepository
 import com.v2exnative.app.settings.ThemeMode
+import com.v2exnative.app.ui.common.CoinBalance
 import com.v2exnative.app.ui.common.vmFactory
 import com.v2exnative.core.model.Profile
 
@@ -112,9 +113,13 @@ fun ProfileScreen(
                 }
                 Spacer(Modifier.height(8.dp))
             } else {
-                ProfileCard(currentProfile, onOpenMember = {
-                    navController.navigate("member/${currentProfile.username}")
-                })
+                ProfileCard(
+                    currentProfile,
+                    onOpenMember = {
+                        navController.navigate("member/${currentProfile.username}")
+                    },
+                    onOpenBalance = { navController.navigate("balance") },
+                )
                 Spacer(Modifier.height(8.dp))
             }
 
@@ -227,7 +232,7 @@ fun ProfileScreen(
 
 /** 用户信息卡：头像 + 用户名/格言 + 「个人主页 ›」链接 + 余额 */
 @Composable
-private fun ProfileCard(profile: Profile, onOpenMember: () -> Unit) {
+private fun ProfileCard(profile: Profile, onOpenMember: () -> Unit, onOpenBalance: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -274,10 +279,14 @@ private fun ProfileCard(profile: Profile, onOpenMember: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                BalanceLabel("金", profile.gold)
-                BalanceLabel("银", profile.silver)
-                BalanceLabel("铜", profile.bronze)
+            // 金币图标 + 数量（对应 /balance 页余额区样式）；点击进余额获取历史页
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.clickable(onClick = onOpenBalance),
+            ) {
+                CoinBalance("/static/img/gold@2x.png", profile.gold)
+                CoinBalance("/static/img/silver@2x.png", profile.silver)
+                CoinBalance("/static/img/bronze@2x.png", profile.bronze)
             }
         }
     }
@@ -324,11 +333,3 @@ private fun MenuRow(
     }
 }
 
-@Composable
-private fun BalanceLabel(label: String, value: Int?) {
-    Text(
-        text = "$label ${value ?: 0}",
-        fontSize = 12.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}

@@ -312,6 +312,42 @@ class ParserTest {
     }
 
     @Test
+    fun `parse balance history table and max page`() {
+        val html =
+            """
+            <table class="data">
+              <tr><td class="h">时间</td><td class="h">类型</td><td class="h">数额</td><td class="h">余额</td><td class="h">描述</td></tr>
+              <tr>
+                <td class="d"><small class="gray">2026-12-19 11:44:23 +08:00</small></td>
+                <td class="d">每日登录奖励</td>
+                <td class="d" style="text-align: right;"><span class="positive"><strong>1.0</strong></span></td>
+                <td class="d" style="text-align: right;">20128.98</td>
+                <td class="d"><span class="gray">20261219 的每日登录奖励 1 铜币</span></td>
+              </tr>
+              <tr>
+                <td class="d"><small class="gray">2026-12-17 16:47:54 +08:00</small></td>
+                <td class="d">创建回复</td>
+                <td class="d" style="text-align: right;"><span class="negative"><strong>-5.0</strong></span></td>
+                <td class="d" style="text-align: right;">20121.98</td>
+                <td class="d"><span class="gray">创建了长度为 24 个字符的回复</span></td>
+              </tr>
+            </table>
+            <input type="number" class="page_input" value="1" min="1" max="112">
+            """.trimIndent()
+
+        val document = Jsoup.parse(html)
+        val entries = com.v2exnative.core.data.parse.BalanceParser.parseHistory(document)
+
+        assertEquals(2, entries.size)
+        assertEquals("2026-12-19 11:44:23 +08:00", entries[0].time)
+        assertEquals("每日登录奖励", entries[0].type)
+        assertEquals("1.0", entries[0].amount)
+        assertEquals("20128.98", entries[0].balanceAfter)
+        assertEquals("-5.0", entries[1].amount)
+        assertEquals(112, com.v2exnative.core.data.parse.BalanceParser.parseMaxPage(document))
+    }
+
+    @Test
     fun `parse member page in english`() {
         // 无 Cookie 时站点返回英文版：V2EX member #N / joined on ...
         val html =
