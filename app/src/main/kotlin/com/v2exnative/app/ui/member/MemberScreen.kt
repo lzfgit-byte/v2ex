@@ -235,9 +235,9 @@ private fun MemberHeader(
                         if (member.online) {
                             Text(text = "● 在线", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
                         }
+                        // 用户标签与用户名同行（V2Next 约定，存站点记事本）：可增删
+                        UserTagChips(username = member.username, showAdd = true)
                     }
-                    // 用户名旁的用户标签（V2Next 约定，存站点记事本）：可增删
-                    UserTagChips(username = member.username, showAdd = true)
                     member.motto?.let {
                         Text(
                             text = it,

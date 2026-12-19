@@ -34,6 +34,7 @@ import kotlinx.coroutines.launch
  * 红色标签 chip 点击删除（带确认），"+ 标签" 弹窗输入新建；写回失败回滚并提示。
  * 仅登录后可见；[showAdd] 为 false 且无标签时不占位（回复行用）；
  * [canEdit] 为 false 时 chip 纯展示不可点（回复行：增删走用户主页）。
+ * 标签与用户名同行：作为用户名所在 Row 的子项插入（间距由调用方/外层 Arrangement 控制）。
  */
 @Composable
 fun UserTagChips(
@@ -54,7 +55,7 @@ fun UserTagChips(
     var deleting by remember { mutableStateOf<String?>(null) }
 
     Row(
-        modifier = modifier.padding(top = 4.dp),
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {

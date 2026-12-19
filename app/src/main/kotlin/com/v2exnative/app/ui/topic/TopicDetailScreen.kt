@@ -323,14 +323,18 @@ private fun TopicHeader(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                // 用户标签与用户名同行（V2Next 约定，存站点记事本）：头部可增删
+                topic.member?.username?.let { username ->
+                    UserTagChips(
+                        username = username,
+                        showAdd = true,
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
+                }
                 topic.node?.let { node ->
                     Spacer(Modifier.width(8.dp))
                     NodeTagChip(title = node.title, onClick = onNodeClick)
                 }
-            }
-            // 用户名旁的用户标签（V2Next 约定，存站点记事本）：头部可增删
-            topic.member?.username?.let { username ->
-                UserTagChips(username = username, showAdd = true)
             }
             Spacer(Modifier.height(4.dp))
             Row(
@@ -675,9 +679,9 @@ private fun ReplyItem(
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                // 用户标签与用户名同行：回复行仅展示；点用户名进用户页增删
+                UserTagChips(username = reply.member.username, showAdd = false, canEdit = false)
             }
-            // 用户名旁的用户标签：回复行仅展示；点用户名进用户页增删
-            UserTagChips(username = reply.member.username, showAdd = false, canEdit = false)
 
             if (depth > 0) {
                 reply.references.firstOrNull()?.let { reference ->
