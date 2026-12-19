@@ -102,7 +102,8 @@ fun HtmlText(
     onInternalLinkClick: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
-    val imageGetter = remember(context) { WebImageGetter(context) }
+    // 占位图跟字一样大（随字号缩放）：加载完成前不再占整块空白
+    val imageGetter = remember(context, fontSize) { WebImageGetter(context, fontSize.value * 1.2f) }
     var imageVersion by remember(html) { mutableStateOf(0) }
     // 经典表情文本码替换为 img（站点 HTML 只输出文本码，渲染层补图）
     val renderedHtml = remember(html) { renderEmoticons(html) }
@@ -444,7 +445,10 @@ object SharedImageCache {
  * 正文图片加载：[getDrawable] 只读缓存（同步渲染不阻塞 UI 线程），未就绪返回
  * loading 占位图；[prefetch] 在 IO 线程拉取并写入全局缓存 [SharedImageCache]，供重渲染使用。
  */
-class WebImageGetter(private val context: Context) : Html.ImageGetter {
+class WebImageGetter(
+    private val context: Context,
+    private val placeholderDp: Float = 20f,
+) : Html.ImageGetter {
 
     private val okHttp by lazy {
         OkHttpClient.Builder()
@@ -487,11 +491,13 @@ class WebImageGetter(private val context: Context) : Html.ImageGetter {
         }
     }
 
-    /** loading 占位图：尺寸按屏宽估算（内联图最终限宽 720px），3:4 比例 */
+    /** loading 占位图：跟字一样大的小方块（随字号缩放），加载完成替换为真实图 */
     private fun placeholder(): Drawable {
-        val metrics = context.resources.displayMetrics
-        val width = (metrics.widthPixels - (32 * metrics.density).toInt()).coerceIn(120, MAX_WIDTH_PX)
-        return LoadingPlaceholderDrawable(width, width * 3 / 4)
+        val side =
+            (placeholderDp * context.resources.displayMetrics.density)
+                .toInt()
+                .coerceAtLeast(12)
+        return LoadingPlaceholderDrawable(side, side)
     }
 
     /** 提取 HTML 中所有 <img> 的 src，用于预取 */
