@@ -4,6 +4,10 @@
 
 ---
 
+### 2026-12-19 18:58 · `9e9e868` docs: 修正 API 表述: V2EX 提供 REST API(本应用未使用)
+
+- README 引言与 design.md §1 去掉「V2EX 没有公开的内容 API」说法：站点提供 REST API，本应用未使用、仍抓取页面 HTML 解析。
+
 ### 2026-12-19 18:54 · `d365e56` feat: 每日签到状态当日缓存: 确认已签到后本地记日期, 同天不再探测站点
 
 - 新增 `CheckinStore`（SharedPreferences 文件 `checkin`）：记录「确认今日已签到」的本地日期；`AuthRepository.isCheckedInToday` 同天缓存命中直接返回已签到、不再请求 /mission/daily，探测到已签到即写入缓存。
