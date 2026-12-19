@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.History
@@ -188,6 +189,11 @@ fun ProfileScreen(
                     icon = Icons.Default.EditNote,
                     title = "记事本",
                     onClick = { navController.navigate("notes") },
+                )
+                MenuRow(
+                    icon = Icons.Default.Image,
+                    title = "图片上传记录",
+                    onClick = { navController.navigate("imgurUploads") },
                 )
                 MenuRow(
                     icon = Icons.Default.Public,

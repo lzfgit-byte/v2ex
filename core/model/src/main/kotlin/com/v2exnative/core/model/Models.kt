@@ -185,3 +185,9 @@ data class Note(
     val title: String,
     val info: String,
 )
+
+/** Imgur 上传记录（本机持久化）：上传时间 + 图片直链 */
+data class ImgurUpload(
+    val time: String,
+    val link: String,
+)

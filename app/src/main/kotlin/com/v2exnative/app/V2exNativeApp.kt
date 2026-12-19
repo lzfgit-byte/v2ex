@@ -36,6 +36,7 @@ import com.v2exnative.app.ui.profile.ProfileScreen
 import com.v2exnative.app.ui.balance.BalanceScreen
 import com.v2exnative.app.ui.notes.NoteEditScreen
 import com.v2exnative.app.ui.notes.NotesScreen
+import com.v2exnative.app.ui.uploads.ImgurUploadsScreen
 import com.v2exnative.app.ui.proxy.ProxyScreen
 import com.v2exnative.app.ui.recent.RecentTopicsScreen
 import com.v2exnative.app.ui.rank.RankScreen
@@ -148,6 +149,7 @@ fun V2exNativeApp(settingsRepository: SettingsRepository) {
             composable("proxy") { ProxyScreen(navController) }
             composable("balance") { BalanceScreen(navController) }
             composable("notes") { NotesScreen(navController) }
+            composable("imgurUploads") { ImgurUploadsScreen(navController) }
             composable("noteEdit/{noteId}") { entry ->
                 NoteEditScreen(navController, entry.arguments?.getString("noteId")?.toLongOrNull() ?: 0L)
             }

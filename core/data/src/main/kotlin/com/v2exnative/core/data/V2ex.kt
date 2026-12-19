@@ -2,6 +2,7 @@ package com.v2exnative.core.data
 
 import android.content.Context
 import com.v2exnative.core.data.net.DomainStore
+import com.v2exnative.core.data.net.ImgurUploadStore
 import com.v2exnative.core.data.net.ProxyStore
 import com.v2exnative.core.data.net.V2exClient
 import com.v2exnative.core.data.repo.AuthRepository
@@ -38,6 +39,7 @@ object V2ex {
     lateinit var recentTopicsStore: RecentTopicsStore
         private set
     lateinit var navNodesStore: NavNodesStore
+    lateinit var imgurUploadStore: ImgurUploadStore
     lateinit var notesRepository: NotesRepository
         private set
     lateinit var tagRepository: TagRepository
@@ -71,7 +73,16 @@ object V2ex {
             homeTabsStore = HomeTabsStore(appContext)
             recentTopicsStore = RecentTopicsStore(appContext)
             navNodesStore = NavNodesStore(appContext)
-            client = V2exClient(appContext, proxyStore, domainStore, recentTopicsStore, navNodesStore)
+            imgurUploadStore = ImgurUploadStore(appContext)
+            client =
+                V2exClient(
+                    appContext,
+                    proxyStore,
+                    domainStore,
+                    recentTopicsStore,
+                    navNodesStore,
+                    imgurUploadStore,
+                )
             authRepository = AuthRepository(client)
             searchRepository = SearchRepository(client)
             nodeRepository = NodeRepository(client)

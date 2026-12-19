@@ -38,6 +38,7 @@ class V2exClient(
     private val domainStore: DomainStore,
     private val recentTopicsStore: RecentTopicsStore? = null,
     private val navNodesStore: NavNodesStore? = null,
+    private val imgurUploadStore: ImgurUploadStore? = null,
 ) {
     val cookieJar = PersistentCookieJar(context)
     val profileStore = ProfileStore()
@@ -315,7 +316,11 @@ class V2exClient(
                         if (response.isSuccessful) {
                             val link =
                                 Regex("\"link\"\\s*:\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1)
-                            if (link != null) return@use link
+                            if (link != null) {
+                                // 匿名上传无账号列表：记到本机上传记录供查看
+                                imgurUploadStore?.record(link)
+                                return@use link
+                            }
                             lastError = "上传响应缺少 link"
                         } else if (response.code == 403 || text.contains("region")) {
                             lastError = "上传失败 403：Imgur 区域限制，请切换代理节点后重试"
