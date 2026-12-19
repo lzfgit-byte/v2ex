@@ -3,6 +3,7 @@ package com.v2exnative.core.data.repo
 import com.v2exnative.core.data.net.V2exBizError
 import com.v2exnative.core.data.net.V2exClient
 import com.v2exnative.core.data.net.originOf
+import com.v2exnative.core.data.parse.MemberParser
 import org.jsoup.nodes.Document
 
 /**
@@ -75,6 +76,7 @@ class AuthRepository(private val client: V2exClient) {
         if (isLogined(document)) {
             // 确认会话主机：实测登录重定向链会在 www 下发会话 cookie，优先默认主机
             client.adoptSessionHost(info.formOrigin)
+            client.refreshBalance()
             return SigninOutcome(need2fa = false, once = null, formOrigin = info.formOrigin)
         }
 
@@ -95,6 +97,7 @@ class AuthRepository(private val client: V2exClient) {
             throw V2exBizError("登录失败")
         }
         client.adoptSessionHost(origin)
+        client.refreshBalance()
     }
 
     suspend fun signout(once: String?) {
@@ -124,6 +127,10 @@ class AuthRepository(private val client: V2exClient) {
         }
 
         val balance = client.getDocument("/balance")
+        // 签到后余额变化，顺带刷新金/银/铜币
+        MemberParser.parseCurrentBalance(balance).let {
+            client.profileStore.updateBalance(it.gold, it.silver, it.bronze)
+        }
         val row = balance.select("tr").firstOrNull { it.text().contains("每日登录") }
         return row?.select("td")?.firstNotNullOfOrNull { td ->
             Regex("(\\d+)").find(td.text())?.value?.toIntOrNull()

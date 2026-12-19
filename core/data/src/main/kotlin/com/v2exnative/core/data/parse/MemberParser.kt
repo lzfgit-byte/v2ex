@@ -30,6 +30,20 @@ object MemberParser {
         return Balance(extract("gold"), extract("silver"), extract("bronze"))
     }
 
+    /**
+     * 解析 /balance 页的「当前账户余额」区块：登录态首页 Rightbar 已不含余额区，
+     * 金/银/铜币需单独取自 /balance。同页 Referral 盒子内也有 balance_area（只含部分币），
+     * 优先取带 bigger 类的主余额区。
+     */
+    fun parseCurrentBalance(document: Document): Balance {
+        val element =
+            document.selectFirst(".balance_area.bigger")
+                ?: document
+                    .select(".balance_area")
+                    .firstOrNull { it.html()?.contains("/static/img/gold") == true }
+        return extractBalance(element?.html())
+    }
+
     private fun String?.digitsOrNull(): Int? =
         this?.let { Regex("^\\d+").find(it.trim())?.value?.toIntOrNull() }
 

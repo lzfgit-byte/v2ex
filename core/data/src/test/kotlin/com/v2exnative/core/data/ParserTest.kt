@@ -286,6 +286,32 @@ class ParserTest {
     }
 
     @Test
+    fun `parse current balance from balance page ignores referral balance_area`() {
+        // /balance 页 Referral 盒子内也有 balance_area（只含部分币）；主余额区带 bigger 类
+        val html =
+            """
+            <div class="box">
+              <div class="cell">
+                <div class="balance_area" style="">2 <img src="/static/img/silver@2x.png" height="16" alt="S"/></div>
+                <div class="inner">Referral Link</div>
+              </div>
+            </div>
+            <div class="box">
+              <td width="200">
+                <span class="gray">当前账户余额</span>
+                <div class="balance_area bigger" style="font-size: 24px;">2 <img src="/static/img/gold@2x.png" height="16" alt="G"/> 1 <img src="/static/img/silver@2x.png" height="16" alt="S"/> 28 <img src="/static/img/bronze@2x.png" height="16" alt="B"/></div>
+              </td>
+            </div>
+            """.trimIndent()
+
+        val balance = com.v2exnative.core.data.parse.MemberParser.parseCurrentBalance(Jsoup.parse(html))
+
+        assertEquals(2, balance.gold)
+        assertEquals(1, balance.silver)
+        assertEquals(28, balance.bronze)
+    }
+
+    @Test
     fun `parse member page in english`() {
         // 无 Cookie 时站点返回英文版：V2EX member #N / joined on ...
         val html =

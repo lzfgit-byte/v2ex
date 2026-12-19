@@ -87,9 +87,22 @@ class V2exClient(
         resumeAttempted = true
         // 代理链路偶发瞬断（连接 000），重试一次避免误判为会话失效
         repeat(2) { attempt ->
-            if (probeHome(DEFAULT_BASE_URL)) return
-            if (resumeOnce()) return
+            if (probeHome(DEFAULT_BASE_URL) || resumeOnce()) {
+                refreshBalance()
+                return
+            }
             if (attempt == 0) delay(1500)
+        }
+    }
+
+    /** 登录态首页 Rightbar 已不含余额区；金/银/铜币需单独取 /balance 的「当前账户余额」 */
+    suspend fun refreshBalance() {
+        if (profileStore.profile.value == null) return
+        try {
+            val balance = MemberParser.parseCurrentBalance(getDocument("/balance"))
+            profileStore.updateBalance(balance.gold, balance.silver, balance.bronze)
+        } catch (_: Exception) {
+            // 失败保持旧值，等下次刷新
         }
     }
 
@@ -101,36 +114,39 @@ class V2exClient(
 
     /** 直接请求某主机首页并判断是否登录（handleHtml 顺带刷新 profileStore） */
     private suspend fun probeHome(origin: String): Boolean =
-        try {
-            val request =
-                Request.Builder().url("$origin/").header("User-Agent", USER_AGENT).get().build()
-            okHttp.newCall(request).execute().use { handleResponse(it) }
-            profileStore.profile.value != null
-        } catch (_: Exception) {
-            false
+        withContext(Dispatchers.IO) {
+            try {
+                val request =
+                    Request.Builder().url("$origin/").header("User-Agent", USER_AGENT).get().build()
+                okHttp.newCall(request).execute().use { handleResponse(it) }
+                profileStore.profile.value != null
+            } catch (_: Exception) {
+                false
+            }
         }
 
     /** 单次探测：www /signin 302 的边缘主机首页是否仍登录；是则持久化该主机 */
-    private suspend fun resumeOnce(): Boolean {
-        return try {
-            val request =
-                Request.Builder().url("$baseUrl/signin").header("User-Agent", USER_AGENT).get().build()
-            val location =
-                okHttpNoRedirect.newCall(request).execute().use { resp ->
-                    if (resp.code in 300..399) resp.header("Location") else null
+    private suspend fun resumeOnce(): Boolean =
+        withContext(Dispatchers.IO) {
+            try {
+                val request =
+                    Request.Builder().url("$baseUrl/signin").header("User-Agent", USER_AGENT).get().build()
+                val location =
+                    okHttpNoRedirect.newCall(request).execute().use { resp ->
+                        if (resp.code in 300..399) resp.header("Location") else null
+                    }
+                if (location == null || !location.startsWith("http")) return@withContext false
+                val edgeOrigin = originOf(location)
+                if (probeHome(edgeOrigin)) {
+                    setSessionOrigin(edgeOrigin)
+                    true
+                } else {
+                    false
                 }
-            if (location == null || !location.startsWith("http")) return false
-            val edgeOrigin = originOf(location)
-            if (probeHome(edgeOrigin)) {
-                setSessionOrigin(edgeOrigin)
-                true
-            } else {
+            } catch (_: Exception) {
                 false
             }
-        } catch (_: Exception) {
-            false
         }
-    }
 
     /** 当前站点根地址：自定义域名 > 登录会话主机 > 默认站点 */
     val baseUrl: String
