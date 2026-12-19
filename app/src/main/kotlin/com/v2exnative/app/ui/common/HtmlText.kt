@@ -81,10 +81,11 @@ fun HtmlText(
     val shown =
         remember(html, imageVersion) {
             runCatching {
-                HtmlRenderer.render(
-                    context, html, linkColor.toAndroidColor(), onInternalLinkClick, imageGetter
-                )
-            }.getOrNull()
+                    HtmlRenderer.render(
+                        context, html, linkColor.toAndroidColor(), onInternalLinkClick, imageGetter
+                    )
+                }
+                .getOrNull()
         }
 
     LaunchedEffect(html) {
@@ -108,7 +109,9 @@ fun HtmlText(
             }
         },
         update = { textView ->
-            shown?.let { textView.text = it }
+            shown?.let {
+                textView.text = it
+            }
         },
     )
 }
@@ -209,7 +212,12 @@ class WebImageGetter(private val context: Context) : Html.ImageGetter {
                 if (!response.isSuccessful) return
                 val bytes = response.body?.bytes() ?: return
                 val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return
-                cache.put(url, BitmapDrawable(context.resources, scaleToWidth(bitmap, MAX_WIDTH_PX)))
+                val scaled = scaleToWidth(bitmap, MAX_WIDTH_PX)
+                val drawable = BitmapDrawable(context.resources, scaled)
+                // ImageSpan 的高度测量依赖 drawable 的 bounds（默认首绘才设置，
+                // 且绘制后不触发重排会导致图高恒为 0）；入缓存时立即设好 bounds
+                drawable.setBounds(0, 0, scaled.width, scaled.height)
+                cache.put(url, drawable)
             }
         } catch (_: Exception) {
             // 预取失败保持无图显示
