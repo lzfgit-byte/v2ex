@@ -179,17 +179,20 @@ fun WriteScreen(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.weight(1f))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SyntaxOption(
-                        label = "V2EX 原生格式",
-                        selected = state.syntax == "default",
-                        onClick = { viewModel.onSyntaxChange("default") },
-                    )
-                    SyntaxOption(
-                        label = "Markdown",
-                        selected = state.syntax == "markdown",
-                        onClick = { viewModel.onSyntaxChange("markdown") },
-                    )
+                // 编辑页：站点编辑表单无语法字段，不提供语法切换（保存不送 syntax）
+                if (!viewModel.editing) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SyntaxOption(
+                            label = "V2EX 原生格式",
+                            selected = state.syntax == "default",
+                            onClick = { viewModel.onSyntaxChange("default") },
+                        )
+                        SyntaxOption(
+                            label = "Markdown",
+                            selected = state.syntax == "markdown",
+                            onClick = { viewModel.onSyntaxChange("markdown") },
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(6.dp))

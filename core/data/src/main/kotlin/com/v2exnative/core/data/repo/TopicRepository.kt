@@ -70,43 +70,30 @@ class TopicRepository(
         client.postForm("/t/$topicId", mapOf("content" to content, "once" to once))
     }
 
-    /** 编辑预填：GET /edit/topic/{id} 编辑表单（正文 textarea + 语法选中项） */
-    suspend fun editInfo(topicId: Long): EditInfo {
+    /** 编辑预填正文：GET /edit/topic/{id} 编辑表单（编辑器 textarea 优先，兜底 topic_content 输入框） */
+    suspend fun editContent(topicId: Long): String {
         val document = client.getDocument("/edit/topic/$topicId")
-        val content = document.selectFirst("#topic_content")?.text().orEmpty()
-        val options = document.select("#select_syntax option")
-        // 无 selected 属性时浏览器默认首项
-        val selected = options.firstOrNull { it.hasAttr("selected") } ?: options.firstOrNull()
-        val syntax =
-            when {
-                selected == null -> "default"
-                selected.text().trim().equals("Default", ignoreCase = true) -> "default"
-                else -> "markdown"
-            }
-        return EditInfo(content = content, syntax = syntax)
+        val editor = document.selectFirst("textarea#editor")?.text().orEmpty()
+        val input = document.selectFirst("input#topic_content")?.attr("value").orEmpty()
+        return editor.ifBlank { input }
     }
 
-    data class EditInfo(val content: String, val syntax: String)
-
-    /** 保存编辑：POST /edit/topic/{id}（title/content/syntax 0|1）；节点变更先移动 */
+    /** 保存编辑：POST /edit/topic/{id}（title/content；站点编辑表单无语法字段，不送 syntax）；节点变更先移动 */
     suspend fun edit(
         topicId: Long,
         title: String,
         content: String?,
         nodeName: String,
         prevNodeName: String?,
-        syntax: String,
         once: String,
     ) {
         if (nodeName.isNotEmpty() && nodeName != prevNodeName) {
             client.postForm("/move/topic/$topicId", mapOf("destination" to nodeName, "once" to once))
         }
-        val params = linkedMapOf(
-            "title" to title,
-            "syntax" to if (syntax == "markdown") "1" else "0",
-        )
+        // 编辑表单带隐藏 once 字段：缺它会报「CSRF 失效」
+        val params = linkedMapOf("title" to title, "once" to once)
         content?.let { params["content"] = it }
-        client.postForm("/edit/topic/$topicId", params)
+        client.postFormRedirect("/edit/topic/$topicId", params, referer = "/t/$topicId")
     }
 
     /** 追加附言：POST /append/topic/{id}（新附言进附言区，不占楼层） */

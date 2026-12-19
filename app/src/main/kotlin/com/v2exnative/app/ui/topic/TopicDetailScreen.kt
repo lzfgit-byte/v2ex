@@ -244,16 +244,16 @@ fun TopicDetailScreen(
                                         viewModel.ignore(topic.ignored)
                                     },
                                     showIgnore = !self,
-                                    // 作者可见：编辑（预填原帖保存编辑）/ 附言（追加附言区）
+                                    // 站点头部 .op 链接决定：编辑（预填原帖保存编辑）/ 附言（追加附言区）
                                     onEdit =
-                                        if (self) {
+                                        if (topic.editable) {
                                             {
                                                 menuExpanded = false
                                                 navController.navigate("edit/${topic.id}")
                                             }
                                         } else null,
                                     onAppend =
-                                        if (self) {
+                                        if (topic.appendable) {
                                             {
                                                 menuExpanded = false
                                                 appendMode = true

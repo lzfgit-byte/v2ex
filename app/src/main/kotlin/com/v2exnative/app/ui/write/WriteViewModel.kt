@@ -71,15 +71,14 @@ class WriteViewModel(context: Context, private val editTopicId: Long? = null) : 
             _uiState.update { it.copy(loading = true, error = null) }
             try {
                 val detail = V2ex.topicRepository.detail(id, 1)
-                val info = V2ex.topicRepository.editInfo(id)
+                val content = V2ex.topicRepository.editContent(id)
                 prevNodeName = detail.topic.node?.name
                 _uiState.update {
                     it.copy(
                         title = detail.topic.title,
                         nodeName = detail.topic.node?.name.orEmpty(),
                         nodeTitle = detail.topic.node?.title.orEmpty(),
-                        content = info.content,
-                        syntax = info.syntax,
+                        content = content,
                         loading = false,
                     )
                 }
@@ -154,7 +153,6 @@ class WriteViewModel(context: Context, private val editTopicId: Long? = null) : 
                         content = content.ifBlank { null },
                         nodeName = nodeName,
                         prevNodeName = prevNodeName,
-                        syntax = state.syntax,
                         once = once,
                     )
                     _edited.tryEmit(id)

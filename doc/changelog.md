@@ -4,6 +4,14 @@
 
 ---
 
+### 2026-12-19 18:05 · `<HASH>` fix: 编辑/追加按站点真实结构修正: 正文预填读 editor textarea, 编辑保存带 once, 菜单跟随头部 .op 链接
+
+- 正文预填：站点编辑表单正文是 `textarea#editor`（`input#topic_content` 仅存 value 兜底）；此前按 `#topic_content` 文本取（input 无文本节点）预填恒空，改读 editor textarea 优先、input value 兜底。
+- 编辑保存：此前只送 title/content，服务器报「CSRF 失效」；编辑表单带隐藏 once 字段，改携带 once（节点移动 /move 同带）。
+- 菜单入口：编辑/附言改跟随站点头部 .op 链接（editable/appendable）：编辑仅发帖后短窗口出现（站点超窗隐藏 EDIT 链接）、附言老帖才有；非作者不显示。
+- 编辑页语法：站点编辑表单无语法字段，编辑页隐藏语法切换、保存不送 syntax（保持原语法）。
+- 真机验证：新帖编辑保存生效（标题改 edit-window-check-e 后重定向回帖子页、详情重拉显示新标题）；旧帖附言 append-check-123 进附言区；菜单入口与站点链接可见性一致（旧帖仅附言、新帖短窗口仅编辑）。
+
 ### 2026-12-19 16:45 · `0f38426` feat: 正文/回复图片 loading 占位图与全局图片缓存: 滚出视窗再滑回不重新下载
 
 - 图片未就绪此前 getDrawable 只返回缓存、未缓存时正文无图空间、等整批预取完才重渲染补图；现返回 loading 占位图（半透明灰底圆角 + 居中弧线），预取逐张成功逐张 bump 版本重渲染，先好的先显示。
