@@ -3,6 +3,7 @@ package com.v2exnative.core.data
 import com.v2exnative.core.data.parse.ReplyParser
 import com.v2exnative.core.data.parse.TopicParser
 import com.v2exnative.core.data.parse.XnaParser
+import com.v2exnative.core.data.parse.MyParser
 import org.jsoup.Jsoup
 import org.junit.jupiter.api.Assumptions
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -453,5 +454,139 @@ class ParserTest {
         assertEquals("tech", xna.node?.name)
         assertEquals("Tech", xna.node?.title)
         assertEquals("2 小时前", xna.lastTouched)
+    }
+
+    @Test
+    fun `parse my node names from my nodes page`() {
+        val html =
+            """
+            <div id="Main">
+              <div class="box">
+                <div id="my-nodes">
+                  <a href="/go/tech">Tech</a>
+                  <a href="/go/create">Create</a>
+                  <a href="/member/alice">alice</a>
+                </div>
+              </div>
+            </div>
+            """.trimIndent()
+
+        val names = MyParser.parseMyNodeNames(Jsoup.parse(html))
+
+        assertEquals(listOf("tech", "create"), names)
+    }
+
+    @Test
+    fun `parse following members from rightbar box`() {
+        val html =
+            """
+            <div id="Rightbar">
+              <div class="box">
+                <div class="cell">我关注的人</div>
+                <div class="cell">
+                  <a href="/member/alice"><img src="https://cdn.example.com/a.png" alt="alice"/></a>
+                  <a href="/member/bob"><img src="https://cdn.example.com/b.png" alt="bob"/></a>
+                </div>
+              </div>
+              <div class="box">
+                <div class="cell">其他内容</div>
+              </div>
+            </div>
+            """.trimIndent()
+
+        val members = MyParser.parseFollowingMembers(Jsoup.parse(html))
+
+        assertEquals(2, members.size)
+        assertEquals("alice", members[0].username)
+        assertEquals("https://cdn.example.com/a.png", members[0].avatar)
+        assertEquals("bob", members[1].username)
+    }
+
+    @Test
+    fun `parse recent topics from my recent topics box`() {
+        val html =
+            """
+            <div class="box">
+              <div id="my-recent-topics">
+                <div class="cell"><span class="fade">最近浏览的主题</span></div>
+                <div class="cell">
+                  <a href="/member/alice"><img src="https://cdn.example.com/a.png" alt="alice"/></a>
+                  <a href="/t/123">第一个主题</a>
+                </div>
+                <div class="cell">
+                  <a href="/member/bob"><img src="https://cdn.example.com/b.png" alt="bob"/></a>
+                  <a href="/t/456#reply2">第二个主题</a>
+                </div>
+              </div>
+            </div>
+            """.trimIndent()
+
+        val topics = MyParser.parseRecentTopics(Jsoup.parse(html))
+
+        assertEquals(2, topics.size)
+        assertEquals(123L, topics[0].id)
+        assertEquals("第一个主题", topics[0].title)
+        assertEquals("alice", topics[0].username)
+        assertEquals(456L, topics[1].id)
+        assertEquals("第二个主题", topics[1].title)
+    }
+
+    @Test
+    fun `parse nav node groups from curated nodes box`() {
+        val html =
+            """
+            <div id="Main">
+              <div class="box">
+                <div class="cell">
+                  <div class="fr"><a href="/planes">浏览全部节点</a></div>
+                  <span class="fade"><strong>V2EX</strong> / Curated Nodes</span>
+                </div>
+                <div class="cell">
+                  <table><tr>
+                    <td width="80"><span class="fade">分享与探索</span></td>
+                    <td><a href="/go/qna">问与答</a> <a href="/go/share">分享发现</a></td>
+                  </tr></table>
+                </div>
+                <div class="cell">
+                  <table><tr>
+                    <td width="80"><span class="fade">创意</span></td>
+                    <td><a href="/go/create">分享创造</a></td>
+                  </tr></table>
+                </div>
+              </div>
+              <div class="box"><div class="cell">其他盒子</div></div>
+            </div>
+            """.trimIndent()
+
+        val groups = MyParser.parseNavNodeGroups(Jsoup.parse(html))
+
+        assertEquals(2, groups.size)
+        assertEquals("分享与探索", groups[0].title)
+        assertEquals(listOf("qna", "share"), groups[0].nodeNames)
+        assertEquals("创意", groups[1].title)
+        assertEquals(listOf("create"), groups[1].nodeNames)
+    }
+
+    /** 诊断：真实首页样本的节点导航分组解析（tmp/home_check.html 存在时运行） */
+    @Test
+    fun `diagnose nav node groups on real home sample`() {
+        val sample = File("../../tmp/home_check.html")
+        Assumptions.assumeTrue(sample.exists(), "tmp/ 下没有首页样本，跳过")
+
+        val document = Jsoup.parse(sample.readText())
+        val mainBoxes = document.select("#Main .box")
+        val allBoxes = document.select("div.box")
+        val report = StringBuilder()
+        report.appendLine("mainBoxes=${mainBoxes.size} allBoxes=${allBoxes.size}")
+        report.appendLine(
+            "planesInMain=${mainBoxes.any { it.selectFirst(".fr a[href=\"/planes\"]") != null }}"
+        )
+        report.appendLine(
+            "planesInAll=${allBoxes.any { it.selectFirst(".fr a[href=\"/planes\"]") != null }}"
+        )
+        val groups = MyParser.parseNavNodeGroups(document)
+        report.appendLine("groups=${groups.size}")
+        groups.forEach { report.appendLine("group=${it.title} nodes=${it.nodeNames.size}") }
+        File("../../tmp/diag_nav.txt").writeText(report.toString())
     }
 }

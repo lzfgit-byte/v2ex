@@ -11,14 +11,28 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.AccountTree
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -28,12 +42,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -44,7 +56,13 @@ import coil.compose.AsyncImage
 import com.v2exnative.app.settings.SettingsRepository
 import com.v2exnative.app.settings.ThemeMode
 import com.v2exnative.app.ui.common.vmFactory
+import com.v2exnative.core.model.Profile
 
+/**
+ * 「我的」页（对齐 V2Fun Profile）：用户信息卡 + 图标菜单列表。
+ * 登录态入口：节点收藏 / 主题收藏 / 特别关注 / 未读提醒（带未读数角标）；
+ * 通用入口：历史最热 / 最近浏览 / 节点导航 / 社区排行 / 屏蔽规则 / 网络代理。
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
@@ -55,7 +73,6 @@ fun ProfileScreen(
 ) {
     val profile by viewModel.profile.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
-    val notificationCount by viewModel.notificationCount.collectAsState()
     val checkingIn by viewModel.checkingIn.collectAsState()
     val message by viewModel.message.collectAsState()
     val context = LocalContext.current
@@ -68,12 +85,11 @@ fun ProfileScreen(
 
     Scaffold(topBar = { TopAppBar(title = { Text("我的") }) }) { padding ->
         Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier =
+                Modifier.padding(padding)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             val currentProfile = profile
             if (currentProfile == null) {
@@ -94,51 +110,80 @@ fun ProfileScreen(
                         }
                     }
                 }
+                Spacer(Modifier.height(8.dp))
             } else {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        AsyncImage(
-                            model = currentProfile.avatar,
-                            contentDescription = currentProfile.username,
-                            modifier = Modifier.size(56.dp).clip(CircleShape),
-                        )
-                        Column(modifier = Modifier.padding(start = 14.dp).weight(1f)) {
-                            Text(
-                                text = currentProfile.username,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            currentProfile.motto?.let {
-                                Text(
-                                    text = it,
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 4.dp),
-                                )
-                            }
-                            Spacer(Modifier.height(6.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                BalanceLabel("金", currentProfile.gold)
-                                BalanceLabel("银", currentProfile.silver)
-                                BalanceLabel("铜", currentProfile.bronze)
-                            }
-                        }
-                    }
-                }
+                ProfileCard(currentProfile, onOpenMember = {
+                    navController.navigate("member/${currentProfile.username}")
+                })
+                Spacer(Modifier.height(8.dp))
+            }
 
-                Button(
-                    onClick = viewModel::checkin,
-                    enabled = !checkingIn,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(if (checkingIn) "签到中..." else "每日签到")
+            // 图标菜单（登录态专属入口在前）
+            Column {
+                if (currentProfile != null) {
+                    MenuRow(
+                        icon = Icons.Default.AccountTree,
+                        title = "节点收藏",
+                        onClick = { navController.navigate("myNodes") },
+                    )
+                    MenuRow(
+                        icon = Icons.Default.Bookmark,
+                        title = "主题收藏",
+                        onClick = { navController.navigate("myTopics") },
+                    )
+                    MenuRow(
+                        icon = Icons.Default.FavoriteBorder,
+                        title = "特别关注",
+                        onClick = { navController.navigate("myFollowing") },
+                    )
+                    MenuRow(
+                        icon = Icons.Default.Notifications,
+                        title = "未读提醒",
+                        badge = currentProfile.myNotification,
+                        onClick = { navController.navigate("notifications") },
+                    )
                 }
+                MenuRow(
+                    icon = Icons.Default.Whatshot,
+                    title = "历史最热",
+                    onClick = { navController.navigate("hotest") },
+                )
+                MenuRow(
+                    icon = Icons.Default.History,
+                    title = "最近浏览",
+                    onClick = { navController.navigate("recentTopics") },
+                )
+                MenuRow(
+                    icon = Icons.Default.Navigation,
+                    title = "节点导航",
+                    onClick = { navController.navigate("navNodes") },
+                )
+                MenuRow(
+                    icon = Icons.Default.Star,
+                    title = "社区排行",
+                    onClick = { navController.navigate("rank") },
+                )
+                MenuRow(
+                    icon = Icons.Default.Block,
+                    title = "屏蔽规则",
+                    onClick = { navController.navigate("blocks") },
+                )
+                MenuRow(
+                    icon = Icons.Default.Public,
+                    title = "网络代理",
+                    onClick = { navController.navigate("proxy") },
+                )
+            }
+
+            if (currentProfile != null) {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("主题", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "主题",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ThemeMode.entries.forEach { mode ->
                             FilterChip(
@@ -150,7 +195,17 @@ fun ProfileScreen(
                     }
                 }
 
-                HorizontalDivider()
+                Spacer(Modifier.height(16.dp))
+
+                Button(
+                    onClick = viewModel::checkin,
+                    enabled = !checkingIn,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(if (checkingIn) "签到中..." else "每日签到")
+                }
+
+                Spacer(Modifier.height(8.dp))
 
                 OutlinedButton(
                     onClick = viewModel::signout,
@@ -163,37 +218,101 @@ fun ProfileScreen(
                     text = "V2EX Native · 0.1.0",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
+                    modifier = Modifier.padding(top = 12.dp),
                 )
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                HorizontalDivider()
-                MenuRow(
-                    title = "消息通知",
-                    badge = currentProfile?.myNotification,
-                    onClick = { navController.navigate("notifications") },
-                )
-                MenuRow(title = "社区排行", badge = null, onClick = { navController.navigate("rank") })
-                MenuRow(title = "屏蔽规则", badge = null, onClick = { navController.navigate("blocks") })
-                MenuRow(title = "网络代理", badge = null, onClick = { navController.navigate("proxy") })
-                HorizontalDivider()
             }
         }
     }
 }
 
-/** 「更多」入口行：消息通知 / 社区排行 / 屏蔽规则 / 网络代理 */
+/** 用户信息卡：头像 + 用户名/格言 + 「个人主页 ›」链接 + 余额 */
 @Composable
-private fun MenuRow(title: String, badge: Int?, onClick: () -> Unit) {
+private fun ProfileCard(profile: Profile, onOpenMember: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AsyncImage(
+                    model = profile.avatar,
+                    contentDescription = profile.username,
+                    modifier = Modifier.size(40.dp).clip(CircleShape),
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = profile.username,
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                    profile.motto?.takeIf { it.isNotEmpty() }?.let {
+                        Text(
+                            text = it,
+                            fontSize = 15.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.clickable(onClick = onOpenMember),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "个人主页",
+                        fontSize = 15.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                BalanceLabel("金", profile.gold)
+                BalanceLabel("银", profile.silver)
+                BalanceLabel("铜", profile.bronze)
+            }
+        }
+    }
+}
+
+/** 菜单行（V2Fun ListItem 样式）：56dp 高、24dp 图标、17sp 中等字重标签、右侧角标 */
+@Composable
+private fun MenuRow(
+    icon: ImageVector,
+    title: String,
+    badge: Int? = null,
+    onClick: () -> Unit,
+) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 12.dp),
+        modifier =
+            Modifier.fillMaxWidth()
+                .clickable(onClick = onClick)
+                .height(56.dp)
+                .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text = title, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(24.dp),
+        )
+        Spacer(Modifier.width(24.dp))
+        Text(
+            text = title,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
         if (badge != null && badge > 0) {
             Text(
                 text = badge.toString(),
@@ -202,7 +321,6 @@ private fun MenuRow(title: String, badge: Int?, onClick: () -> Unit) {
                 modifier = Modifier.padding(end = 8.dp),
             )
         }
-        Text(text = "›", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

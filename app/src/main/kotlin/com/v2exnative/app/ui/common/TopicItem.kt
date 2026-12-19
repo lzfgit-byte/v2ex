@@ -62,6 +62,8 @@ fun TopicItem(
     dimmed: Boolean = false,
     /** 置灰项下方的原因说明 */
     subtitle: String? = null,
+    /** 隐藏左侧头像（特别关注的成员主题页，V2Fun 的 hideAvatar） */
+    hideAvatar: Boolean = false,
 ) {
     val titleColor =
         if (dimmed) MaterialTheme.colorScheme.onSurfaceVariant
@@ -73,19 +75,21 @@ fun TopicItem(
                 .clickable(onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        AsyncImage(
-            model = topic.member?.avatar,
-            contentDescription = topic.member?.username,
-            modifier =
-                Modifier.size(24.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .then(
-                        if (onMemberClick != null) Modifier.clickable(onClick = onMemberClick)
-                        else Modifier
-                    ),
-        )
-        Column(modifier = Modifier.padding(start = 10.dp).weight(1f)) {
+        if (!hideAvatar) {
+            AsyncImage(
+                model = topic.member?.avatar,
+                contentDescription = topic.member?.username,
+                modifier =
+                    Modifier.size(24.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .then(
+                            if (onMemberClick != null) Modifier.clickable(onClick = onMemberClick)
+                            else Modifier
+                        ),
+            )
+        }
+        Column(modifier = Modifier.padding(start = if (hideAvatar) 0.dp else 10.dp).weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 topic.node?.let { node ->
                     NodeTagChip(title = node.title, onClick = onNodeClick)

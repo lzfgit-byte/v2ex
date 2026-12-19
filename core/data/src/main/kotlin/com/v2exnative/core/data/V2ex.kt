@@ -6,6 +6,7 @@ import com.v2exnative.core.data.net.ProxyStore
 import com.v2exnative.core.data.net.V2exClient
 import com.v2exnative.core.data.repo.AuthRepository
 import com.v2exnative.core.data.repo.MemberRepository
+import com.v2exnative.core.data.repo.MyRepository
 import com.v2exnative.core.data.repo.NodeRepository
 import com.v2exnative.core.data.repo.NotificationRepository
 import com.v2exnative.core.data.repo.RankRepository
@@ -31,6 +32,10 @@ object V2ex {
         private set
     lateinit var homeTabsStore: HomeTabsStore
         private set
+    lateinit var recentTopicsStore: RecentTopicsStore
+        private set
+    lateinit var navNodesStore: NavNodesStore
+        private set
     lateinit var authRepository: AuthRepository
         private set
     lateinit var topicRepository: TopicRepository
@@ -38,6 +43,8 @@ object V2ex {
     lateinit var searchRepository: SearchRepository
         private set
     lateinit var nodeRepository: NodeRepository
+        private set
+    lateinit var myRepository: MyRepository
         private set
     lateinit var memberRepository: MemberRepository
         private set
@@ -55,11 +62,14 @@ object V2ex {
             domainStore = DomainStore(appContext)
             blockStore = BlockStore(appContext)
             homeTabsStore = HomeTabsStore(appContext)
-            client = V2exClient(appContext, proxyStore, domainStore)
+            recentTopicsStore = RecentTopicsStore(appContext)
+            navNodesStore = NavNodesStore(appContext)
+            client = V2exClient(appContext, proxyStore, domainStore, recentTopicsStore, navNodesStore)
             authRepository = AuthRepository(client)
-            topicRepository = TopicRepository(client)
             searchRepository = SearchRepository(client)
             nodeRepository = NodeRepository(client)
+            topicRepository = TopicRepository(client, nodeRepository)
+            myRepository = MyRepository(client, nodeRepository)
             memberRepository = MemberRepository(client)
             notificationRepository = NotificationRepository(client)
             rankRepository = RankRepository(client)

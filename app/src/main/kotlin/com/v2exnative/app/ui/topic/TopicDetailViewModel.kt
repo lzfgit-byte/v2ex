@@ -45,6 +45,14 @@ class TopicDetailViewModel(private val topicId: Long) : ViewModel() {
                         loading = false,
                     )
                 }
+                // 记录最近浏览（「最近浏览」页数据源之一，对应 V2Fun 的应用内浏览记录）
+                val topic = detail.topic
+                V2ex.recentTopicsStore.record(
+                    id = topic.id,
+                    title = topic.title,
+                    username = topic.member?.username.orEmpty(),
+                    avatar = topic.member?.avatar,
+                )
             } catch (error: Exception) {
                 _uiState.update {
                     it.copy(loading = false, error = error.message ?: "加载失败")

@@ -1,6 +1,9 @@
 package com.v2exnative.core.data.net
 
 import android.content.Context
+import com.v2exnative.core.data.NavNodesStore
+import com.v2exnative.core.data.RecentTopicsStore
+import com.v2exnative.core.data.parse.MyParser
 import com.v2exnative.core.data.parse.MemberParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -33,6 +36,8 @@ class V2exClient(
     context: Context,
     proxyStore: ProxyStore,
     private val domainStore: DomainStore,
+    private val recentTopicsStore: RecentTopicsStore? = null,
+    private val navNodesStore: NavNodesStore? = null,
 ) {
     val cookieJar = PersistentCookieJar(context)
     val profileStore = ProfileStore()
@@ -367,6 +372,19 @@ class V2exClient(
                     ?.contains("signin") == true
             ) {
                 profileStore.reset()
+            }
+        } catch (_: Exception) {
+            // 解析失败不影响主流程
+        }
+
+        // 顺带更新最近浏览与节点导航（与 V2Fun 的 updateRecentTopics / updateNavNodes 一致）
+        try {
+            if (recentTopicsStore != null && document.selectFirst("#my-recent-topics") != null) {
+                recentTopicsStore.updateFromPage(MyParser.parseRecentTopics(document))
+            }
+            if (navNodesStore != null) {
+                val navGroups = MyParser.parseNavNodeGroups(document)
+                if (navGroups.isNotEmpty()) navNodesStore.save(navGroups)
             }
         } catch (_: Exception) {
             // 解析失败不影响主流程
