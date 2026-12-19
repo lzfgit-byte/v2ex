@@ -4,6 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.net.Uri
@@ -84,7 +88,9 @@ inline fun <reified T : ViewModel> vmFactory(noinline create: () -> T): ViewMode
  * HTML 正文渲染。
  *
  * 首帧同步渲染保证内容立即可见；图片不阻塞 UI 线程（[WebImageGetter.getDrawable]
- * 只返回已缓存图片），后台预取完成后 bump 版本号重渲染一次补上图片。
+ * 只读缓存，未就绪时返回 loading 占位图），后台逐张预取、每成功一张 bump 版本号
+ * 重渲染补上图片。图片缓存全局共享（[SharedImageCache]）：滚出视窗再滑回、
+ * 退出帖子再进都直接命中缓存，不重新下载。
  */
 @Composable
 fun HtmlText(
@@ -122,9 +128,12 @@ fun HtmlText(
 
     LaunchedEffect(html) {
         val urls = imageGetter.extractUrls(html)
-        if (urls.isNotEmpty()) {
-            withContext(Dispatchers.IO) { urls.forEach { imageGetter.prefetch(it) } }
-            imageVersion++
+        // 逐张预取：每成功一张 bump 一次版本重渲染，先好的先显示；
+        // 已在全局缓存的直接跳过（滚回/重进帖子不重复下载）
+        urls.forEach { url ->
+            if (imageGetter.cached(url)) return@forEach
+            val loaded = withContext(Dispatchers.IO) { imageGetter.prefetch(url) }
+            if (loaded) imageVersion++
         }
     }
 
@@ -405,12 +414,35 @@ object HtmlRenderer {
 }
 
 /**
- * 正文图片加载：[getDrawable] 只返回缓存（同步渲染不阻塞 UI 线程）；
- * [prefetch] 在 IO 线程拉取并写入缓存，供重渲染使用。
+ * 全局图片缓存：正文/回复所有 HtmlText 共享同一份（按内存上限 LRU 淘汰）。
+ * 回复滚出视窗再滑回、退出帖子再进都直接命中缓存，不再重新下载；
+ * 被淘汰的图重新进入时重拉（加载中显示 loading 占位图）。
+ */
+object SharedImageCache {
+    private val maxBytes =
+        (Runtime.getRuntime().maxMemory() / 8).toInt().coerceIn(8 * 1024 * 1024, 64 * 1024 * 1024)
+
+    private val cache =
+        object : LruCache<String, Drawable>(maxBytes) {
+            override fun sizeOf(key: String, value: Drawable): Int {
+                val w = value.bounds.width()
+                val h = value.bounds.height()
+                return if (w > 0 && h > 0) w * h * 4 else 1
+            }
+        }
+
+    fun get(url: String): Drawable? = cache.get(url)
+
+    fun put(url: String, drawable: Drawable) {
+        cache.put(url, drawable)
+    }
+}
+
+/**
+ * 正文图片加载：[getDrawable] 只读缓存（同步渲染不阻塞 UI 线程），未就绪返回
+ * loading 占位图；[prefetch] 在 IO 线程拉取并写入全局缓存 [SharedImageCache]，供重渲染使用。
  */
 class WebImageGetter(private val context: Context) : Html.ImageGetter {
-
-    private val cache = LruCache<String, Drawable>(64)
 
     private val okHttp by lazy {
         OkHttpClient.Builder()
@@ -420,19 +452,23 @@ class WebImageGetter(private val context: Context) : Html.ImageGetter {
             .build()
     }
 
-    override fun getDrawable(source: String): Drawable? = cache.get(resolve(source))
+    override fun getDrawable(source: String): Drawable? =
+        SharedImageCache.get(resolve(source)) ?: placeholder()
 
-    /** 后台预取图片并写入缓存（IO 线程调用） */
-    fun prefetch(source: String) {
+    /** 是否已在全局缓存（预取跳过判断用） */
+    fun cached(source: String): Boolean = SharedImageCache.get(resolve(source)) != null
+
+    /** 后台预取图片并写入全局缓存（IO 线程调用）；成功入库返回 true */
+    fun prefetch(source: String): Boolean {
         val url = resolve(source)
-        if (cache.get(url) != null) return
-        try {
+        if (SharedImageCache.get(url) != null) return true
+        return try {
             val request =
                 Request.Builder().url(url).header("User-Agent", V2exClient.USER_AGENT).get().build()
             okHttp.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return
-                val bytes = response.body?.bytes() ?: return
-                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return
+                if (!response.isSuccessful) return@use false
+                val bytes = response.body?.bytes() ?: return@use false
+                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@use false
                 val scaled = scaleToWidth(bitmap, MAX_WIDTH_PX)
                 // 展示限高：内联图高度不超过 1/3 屏（等比缩，避免长截图撑满整屏）
                 val capped = capHeight(scaled, context.resources.displayMetrics.heightPixels / 3)
@@ -440,11 +476,20 @@ class WebImageGetter(private val context: Context) : Html.ImageGetter {
                 // ImageSpan 的高度测量依赖 drawable 的 bounds（默认首绘才设置，
                 // 且绘制后不触发重排会导致图高恒为 0）；入缓存时立即设好 bounds
                 drawable.setBounds(0, 0, capped.width, capped.height)
-                cache.put(url, drawable)
+                SharedImageCache.put(url, drawable)
+                true
             }
         } catch (_: Exception) {
-            // 预取失败保持无图显示
+            // 预取失败保持占位图显示
+            false
         }
+    }
+
+    /** loading 占位图：尺寸按屏宽估算（内联图最终限宽 720px），3:4 比例 */
+    private fun placeholder(): Drawable {
+        val metrics = context.resources.displayMetrics
+        val width = (metrics.widthPixels - (32 * metrics.density).toInt()).coerceIn(120, MAX_WIDTH_PX)
+        return LoadingPlaceholderDrawable(width, width * 3 / 4)
     }
 
     /** 提取 HTML 中所有 <img> 的 src，用于预取 */
@@ -476,5 +521,56 @@ class WebImageGetter(private val context: Context) : Html.ImageGetter {
 
     private companion object {
         const val MAX_WIDTH_PX = 720
+    }
+}
+
+/**
+ * 图片 loading 占位图：半透明灰底圆角矩形 + 居中弧线（转圈样式）。
+ * 图片未就绪时顶替显示，拉取完成后重渲染替换为真实图片。
+ */
+private class LoadingPlaceholderDrawable(
+    private val widthPx: Int,
+    private val heightPx: Int,
+) : Drawable() {
+
+    private val fillPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x2E808080.toInt() // 半透明灰底：深浅主题下都可辨
+            style = Paint.Style.FILL
+        }
+    private val arcPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xA678828C.toInt()
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
+
+    init {
+        setBounds(0, 0, widthPx, heightPx)
+    }
+
+    override fun draw(canvas: Canvas) {
+        val w = bounds.width().toFloat()
+        val h = bounds.height().toFloat()
+        canvas.drawRoundRect(RectF(0f, 0f, w, h), 16f, 16f, fillPaint)
+        val r = min(w, h) * 0.16f
+        val cx = w / 2f
+        val cy = h / 2f
+        arcPaint.strokeWidth = min(w, h) * 0.045f
+        canvas.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), -90f, 280f, false, arcPaint)
+    }
+
+    override fun getIntrinsicWidth(): Int = widthPx
+
+    override fun getIntrinsicHeight(): Int = heightPx
+
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+
+    override fun setAlpha(alpha: Int) {
+        // 占位图不做透明度调整
+    }
+
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {
+        // 占位图不做颜色过滤
     }
 }
