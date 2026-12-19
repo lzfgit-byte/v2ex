@@ -14,8 +14,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** 发帖：对应 V2Fun 的 topicRouter.write + 草稿持久化（topicDraftAtom） */
-class WriteViewModel(context: Context) : ViewModel() {
+/** 发帖：对应 V2Fun 的 topicRouter.write + 草稿持久化（topicDraftAtom）；
+ *  带 topicId 为编辑模式：预填编辑表单（正文/语法）+ 原帖标题/节点，保存走 /edit（节点变更走 /move） */
+class WriteViewModel(context: Context, private val editTopicId: Long? = null) : ViewModel() {
+
+    /** 编辑模式：预填原帖内容并保存编辑，不读写草稿 */
+    val editing: Boolean = editTopicId != null
 
     data class UiState(
         val title: String = "",
@@ -25,6 +29,7 @@ class WriteViewModel(context: Context) : ViewModel() {
         /** "default"=V2EX 原生格式，"markdown"=Markdown */
         val syntax: String = "default",
         val submitting: Boolean = false,
+        val loading: Boolean = false,
         val error: String? = null,
     ) {
         /** 节点字段展示文案：「标题 / 名称」 */
@@ -41,12 +46,48 @@ class WriteViewModel(context: Context) : ViewModel() {
     private val prefs =
         context.applicationContext.getSharedPreferences("topic_draft", Context.MODE_PRIVATE)
 
-    private val _uiState = MutableStateFlow(loadDraft())
+    private val _uiState = MutableStateFlow(if (editTopicId != null) UiState() else loadDraft())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
     /** 发布成功事件：新帖 id（UI 消费后跳转详情页） */
     private val _published = MutableSharedFlow<Long>(extraBufferCapacity = 1)
     val published: SharedFlow<Long> = _published.asSharedFlow()
+
+    /** 编辑保存成功事件：原帖 id（UI 消费后回详情页重拉） */
+    private val _edited = MutableSharedFlow<Long>(extraBufferCapacity = 1)
+    val edited: SharedFlow<Long> = _edited.asSharedFlow()
+
+    /** 编辑前节点：保存时与当前节点比对，变更才发 /move */
+    private var prevNodeName: String? = null
+
+    init {
+        if (editTopicId != null) loadEdit()
+    }
+
+    /** 编辑预填：原帖标题/节点取自详情，正文/语法取自编辑表单 */
+    private fun loadEdit() {
+        val id = editTopicId ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(loading = true, error = null) }
+            try {
+                val detail = V2ex.topicRepository.detail(id, 1)
+                val info = V2ex.topicRepository.editInfo(id)
+                prevNodeName = detail.topic.node?.name
+                _uiState.update {
+                    it.copy(
+                        title = detail.topic.title,
+                        nodeName = detail.topic.node?.name.orEmpty(),
+                        nodeTitle = detail.topic.node?.title.orEmpty(),
+                        content = info.content,
+                        syntax = info.syntax,
+                        loading = false,
+                    )
+                }
+            } catch (error: Exception) {
+                _uiState.update { it.copy(loading = false, error = error.message ?: "加载失败") }
+            }
+        }
+    }
 
     private fun loadDraft(): UiState =
         UiState(
@@ -88,7 +129,7 @@ class WriteViewModel(context: Context) : ViewModel() {
 
     fun submit() {
         val state = _uiState.value
-        if (state.submitting) return
+        if (state.submitting || state.loading) return
         val title = state.title.trim()
         val nodeName = state.nodeName.trim()
         val content = state.content.trim()
@@ -99,6 +140,30 @@ class WriteViewModel(context: Context) : ViewModel() {
         val once = V2ex.client.profileStore.profile.value?.once
         if (once.isNullOrEmpty()) {
             _uiState.update { it.copy(error = "登录态缺失，请重新登录") }
+            return
+        }
+
+        if (editTopicId != null) {
+            val id = editTopicId
+            viewModelScope.launch {
+                _uiState.update { it.copy(submitting = true, error = null) }
+                try {
+                    V2ex.topicRepository.edit(
+                        topicId = id,
+                        title = title,
+                        content = content.ifBlank { null },
+                        nodeName = nodeName,
+                        prevNodeName = prevNodeName,
+                        syntax = state.syntax,
+                        once = once,
+                    )
+                    _edited.tryEmit(id)
+                } catch (error: Exception) {
+                    _uiState.update {
+                        it.copy(submitting = false, error = error.message ?: "保存失败")
+                    }
+                }
+            }
             return
         }
 
@@ -124,6 +189,7 @@ class WriteViewModel(context: Context) : ViewModel() {
     }
 
     private fun saveDraft() {
+        if (editTopicId != null) return // 编辑模式不写草稿
         val state = _uiState.value
         prefs.edit()
             .putString("title", state.title)

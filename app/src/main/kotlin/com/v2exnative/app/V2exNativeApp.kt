@@ -154,6 +154,10 @@ fun V2exNativeApp(settingsRepository: SettingsRepository) {
                 NoteEditScreen(navController, entry.arguments?.getString("noteId")?.toLongOrNull() ?: 0L)
             }
             composable("write") { WriteScreen(navController) }
+            composable("edit/{topicId}") { entry ->
+                val topicId = entry.arguments?.getString("topicId")?.toLongOrNull() ?: 0L
+                WriteScreen(navController, topicId)
+            }
             composable("sortTabs") { SortTabsScreen(navController) }
             composable("myNodes") { MyNodesScreen(navController) }
             composable("myTopics") { MyTopicsScreen(navController) }

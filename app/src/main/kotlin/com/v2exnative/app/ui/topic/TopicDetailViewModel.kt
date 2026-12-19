@@ -116,6 +116,32 @@ class TopicDetailViewModel(private val topicId: Long) : ViewModel() {
         }
     }
 
+    /** 追加附言：POST /append/topic/{id}；onResult（主线程）告知成功/失败 */
+    fun append(content: String, onResult: (Boolean) -> Unit = {}) {
+        val once = V2ex.client.profileStore.profile.value?.once
+        if (once == null) {
+            _uiState.update { it.copy(actionMessage = "请先登录") }
+            onResult(false)
+            return
+        }
+        if (content.isBlank()) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(replying = true) }
+            try {
+                V2ex.topicRepository.append(topicId, content, once)
+                reloadAllReplies()
+                _uiState.update { it.copy(replying = false, actionMessage = "附言成功") }
+                onResult(true)
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(replying = false, actionMessage = error.message ?: "附言失败")
+                }
+                onResult(false)
+            }
+        }
+    }
+
     fun toggleLike() {
         val topic = _uiState.value.topic ?: return
         val once = requireOnce() ?: return

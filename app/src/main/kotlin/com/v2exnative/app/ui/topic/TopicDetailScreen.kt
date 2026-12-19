@@ -106,6 +106,8 @@ fun TopicDetailScreen(
     val context = LocalContext.current
     val listState = rememberLazyListState()
     var composing by remember { mutableStateOf(false) }
+    // 评论面板的附言模式：发送走 /append（新附言进附言区，不占楼层）
+    var appendMode by remember { mutableStateOf(false) }
     var menuExpanded by remember { mutableStateOf(false) }
     var confirmThank by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -156,7 +158,10 @@ fun TopicDetailScreen(
                 TopicActionBar(
                     topic = topic,
                     onScrollTop = { scope.launch { listState.scrollToItem(0) } },
-                    onReply = { composing = true },
+                    onReply = {
+                        composing = true
+                        appendMode = false
+                    },
                     onMemberClick = {
                         topic.member?.username?.let { navController.navigate("member/$it") }
                     },
@@ -239,6 +244,22 @@ fun TopicDetailScreen(
                                         viewModel.ignore(topic.ignored)
                                     },
                                     showIgnore = !self,
+                                    // 作者可见：编辑（预填原帖保存编辑）/ 附言（追加附言区）
+                                    onEdit =
+                                        if (self) {
+                                            {
+                                                menuExpanded = false
+                                                navController.navigate("edit/${topic.id}")
+                                            }
+                                        } else null,
+                                    onAppend =
+                                        if (self) {
+                                            {
+                                                menuExpanded = false
+                                                appendMode = true
+                                                composing = true
+                                            }
+                                        } else null,
                                 )
                             }
                             item {
@@ -302,11 +323,24 @@ fun TopicDetailScreen(
                     if (composing) {
                         ReplyComposerOverlay(
                             replying = state.replying,
-                            onDismiss = { composing = false },
+                            append = appendMode,
+                            onDismiss = {
+                                composing = false
+                                appendMode = false
+                            },
                             // 发送成功后才收起面板；失败保留面板与输入内容，可修改重发
                             onSend = { content ->
-                                viewModel.reply(content) { success ->
-                                    if (success) composing = false
+                                if (appendMode) {
+                                    viewModel.append(content) { success ->
+                                        if (success) {
+                                            composing = false
+                                            appendMode = false
+                                        }
+                                    }
+                                } else {
+                                    viewModel.reply(content) { success ->
+                                        if (success) composing = false
+                                    }
                                 }
                             },
                         )
@@ -328,6 +362,8 @@ private fun TopicHeader(
     onShare: () -> Unit,
     onIgnore: () -> Unit,
     showIgnore: Boolean,
+    onEdit: (() -> Unit)? = null,
+    onAppend: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -399,6 +435,8 @@ private fun TopicHeader(
                         onClick = onIgnore,
                     )
                 }
+                onEdit?.let { DropdownMenuItem(text = { Text("编辑") }, onClick = it) }
+                onAppend?.let { DropdownMenuItem(text = { Text("附言") }, onClick = it) }
             }
         }
     }
@@ -570,6 +608,7 @@ private fun ReplyComposerOverlay(
     replying: Boolean,
     onDismiss: () -> Unit,
     onSend: (String) -> Unit,
+    append: Boolean = false,
 ) {
     var value by remember { mutableStateOf(TextFieldValue()) }
     val context = LocalContext.current
@@ -594,7 +633,7 @@ private fun ReplyComposerOverlay(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp, max = 200.dp),
                 placeholder = {
                     Text(
-                        text = "发送你的评论",
+                        text = if (append) "添加附言" else "发送你的评论",
                         fontSize = 15.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

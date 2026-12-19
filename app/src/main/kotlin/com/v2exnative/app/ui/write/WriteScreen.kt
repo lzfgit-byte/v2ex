@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import com.v2exnative.app.ui.common.FullScreenLoading
 import com.v2exnative.app.ui.common.ImageUploadButton
 import com.v2exnative.app.ui.common.NodePickerOverlay
 import com.v2exnative.app.ui.common.PrimaryPillButton
@@ -54,19 +55,29 @@ import java.util.Base64
 import kotlin.math.max
 import kotlin.math.min
 
-/** 创作新主题：节点选择 + 标题 + 正文（格式切换）+ 发布 */
+/** 创作新主题：节点选择 + 标题 + 正文（格式切换）+ 发布；带 topicId 为编辑模式（预填原帖、保存编辑） */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WriteScreen(
     navController: NavController,
+    topicId: Long? = null,
 ) {
     val context = LocalContext.current
     val viewModel: WriteViewModel =
-        viewModel(factory = vmFactory { WriteViewModel(context) })
+        viewModel(factory = vmFactory { WriteViewModel(context, topicId) })
     val state by viewModel.uiState.collectAsState()
     var showNodePicker by remember { mutableStateOf(false) }
     // 正文用 TextFieldValue 承载选区（+ Base64 需要）
     var contentValue by remember { mutableStateOf(TextFieldValue()) }
+    var prefilled by remember { mutableStateOf(false) }
+
+    // 编辑预填 / 新帖草稿：正文注入输入框一次（输入框承载选区，不随 state 回流覆盖输入）
+    LaunchedEffect(state.content) {
+        if (!prefilled && state.content.isNotEmpty()) {
+            contentValue = TextFieldValue(state.content)
+            prefilled = true
+        }
+    }
 
     // 发布成功：回到首页并打开新帖
     LaunchedEffect(Unit) {
@@ -77,10 +88,19 @@ fun WriteScreen(
         }
     }
 
+    // 编辑保存成功：回详情页重拉（替换旧详情条目，返回栈保持原路）
+    LaunchedEffect(Unit) {
+        viewModel.edited.collect { id ->
+            navController.navigate("topic/$id") {
+                popUpTo("topic/$id") { inclusive = true }
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("创作新主题") },
+                title = { Text(if (viewModel.editing) "编辑主题" else "创作新主题") },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
@@ -89,6 +109,15 @@ fun WriteScreen(
             )
         },
     ) { padding ->
+        if (viewModel.editing && state.loading) {
+            Box(
+                modifier = Modifier.padding(padding).fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                FullScreenLoading()
+            }
+            return@Scaffold
+        }
         Column(
             modifier =
                 Modifier.padding(padding)
@@ -234,7 +263,12 @@ fun WriteScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = if (state.submitting) "发布中..." else "发布主题",
+                    text =
+                        when {
+                            state.submitting -> if (viewModel.editing) "保存中..." else "发布中..."
+                            viewModel.editing -> "保存"
+                            else -> "发布主题"
+                        },
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.background,

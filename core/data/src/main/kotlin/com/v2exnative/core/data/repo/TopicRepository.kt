@@ -70,6 +70,53 @@ class TopicRepository(
         client.postForm("/t/$topicId", mapOf("content" to content, "once" to once))
     }
 
+    /** 编辑预填：GET /edit/topic/{id} 编辑表单（正文 textarea + 语法选中项） */
+    suspend fun editInfo(topicId: Long): EditInfo {
+        val document = client.getDocument("/edit/topic/$topicId")
+        val content = document.selectFirst("#topic_content")?.text().orEmpty()
+        val options = document.select("#select_syntax option")
+        // 无 selected 属性时浏览器默认首项
+        val selected = options.firstOrNull { it.hasAttr("selected") } ?: options.firstOrNull()
+        val syntax =
+            when {
+                selected == null -> "default"
+                selected.text().trim().equals("Default", ignoreCase = true) -> "default"
+                else -> "markdown"
+            }
+        return EditInfo(content = content, syntax = syntax)
+    }
+
+    data class EditInfo(val content: String, val syntax: String)
+
+    /** 保存编辑：POST /edit/topic/{id}（title/content/syntax 0|1）；节点变更先移动 */
+    suspend fun edit(
+        topicId: Long,
+        title: String,
+        content: String?,
+        nodeName: String,
+        prevNodeName: String?,
+        syntax: String,
+        once: String,
+    ) {
+        if (nodeName.isNotEmpty() && nodeName != prevNodeName) {
+            client.postForm("/move/topic/$topicId", mapOf("destination" to nodeName, "once" to once))
+        }
+        val params = linkedMapOf(
+            "title" to title,
+            "syntax" to if (syntax == "markdown") "1" else "0",
+        )
+        content?.let { params["content"] = it }
+        client.postForm("/edit/topic/$topicId", params)
+    }
+
+    /** 追加附言：POST /append/topic/{id}（新附言进附言区，不占楼层） */
+    suspend fun append(topicId: Long, content: String, once: String) {
+        client.postForm(
+            "/append/topic/$topicId",
+            mapOf("content" to content, "once" to once, "syntax" to "default"),
+        )
+    }
+
     /** 收藏/取消收藏 */
     suspend fun like(id: Long, once: String, cancel: Boolean) {
         val type = if (cancel) "unfavorite" else "favorite"
