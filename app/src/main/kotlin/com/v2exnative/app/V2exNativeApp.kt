@@ -1,6 +1,11 @@
 package com.v2exnative.app
 
 import android.net.Uri
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -60,6 +65,9 @@ object DeepLinkHolder {
 
 /** 底部导航仅保留「首页 / 我的」；搜索移到首页标题栏 */
 private val TAB_ROUTES = setOf("home", "profile")
+
+/** 帖子进入/退出动画时长（毫秒） */
+private const val TOPIC_TRANSITION_MS = 250
 
 fun NavController.switchTab(route: String) {
     navigate(route) {
@@ -149,7 +157,22 @@ fun V2exNativeApp(settingsRepository: SettingsRepository) {
                 SearchScreen(navController, initialQuery = query)
             }
             composable("profile") { ProfileScreen(navController, settingsRepository) }
-            composable("topic/{topicId}") { entry ->
+            // 帖子进入/退出动画：推入从右滑入、返回从右滑出（原生层级感），前进离开向左滑出
+            composable(
+                "topic/{topicId}",
+                enterTransition = {
+                    slideInHorizontally(initialOffsetX = { it }) + fadeIn(tween(TOPIC_TRANSITION_MS))
+                },
+                exitTransition = {
+                    slideOutHorizontally(targetOffsetX = { -it / 3 }) + fadeOut(tween(TOPIC_TRANSITION_MS))
+                },
+                popExitTransition = {
+                    slideOutHorizontally(targetOffsetX = { it }) + fadeOut(tween(TOPIC_TRANSITION_MS))
+                },
+                popEnterTransition = {
+                    slideInHorizontally(initialOffsetX = { -it / 4 }) + fadeIn(tween(TOPIC_TRANSITION_MS))
+                },
+            ) { entry ->
                 val topicId = entry.arguments?.getString("topicId")?.toLongOrNull() ?: 0L
                 TopicDetailScreen(topicId, navController)
             }

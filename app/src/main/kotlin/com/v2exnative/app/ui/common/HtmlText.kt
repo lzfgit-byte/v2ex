@@ -23,6 +23,8 @@ import android.util.LruCache
 import android.util.TypedValue
 import android.view.View
 import android.widget.TextView
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -173,22 +175,51 @@ fun HtmlText(
 data class ImageViewState(val urls: List<String>, val index: Int)
 
 /**
- * 全屏看图：双指缩放、双击 1x/2.5x 切换、未缩放时左右滑动切换同组图片、单击关闭。
+ * 全屏看图：双指缩放、双击 1x/2.5x 切换、未缩放时左右滑动切换同组图片（滑入动画）、单击关闭。
  * 未缩放时等比占满屏幕且不裁剪（contain-fit）；图片按屏宽采样拉取（走应用代理设置），加载中转圈。
  */
-/** 全屏看图器：双击缩放、未缩放时左右滑动切换同组图片、单击关闭 */
 @Composable
 fun ImageViewer(
     state: ImageViewState,
     onIndexChange: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val url = state.urls.getOrNull(state.index).orEmpty()
+    val urls = state.urls
     val context = LocalContext.current
-    var bitmap by remember(url) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(url) { bitmap = ImageLoader.load(context, url) }
-    var scale by remember(state.index) { mutableFloatStateOf(1f) }
-    var offset by remember(state.index) { mutableStateOf(Offset.Zero) }
+    // 当前展示位置与待滑入目标位置：横滑先加载目标图、加载完成再滑入（切换不闪空）
+    var shownIndex by remember { mutableStateOf(state.index.coerceIn(urls.indices)) }
+    var pendingIndex by remember { mutableStateOf<Int?>(null) }
+    var pendingBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var shownBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var loadedUrl by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(shownIndex) {
+        val url = urls.getOrNull(shownIndex).orEmpty()
+        if (url.isEmpty() || url == loadedUrl) return@LaunchedEffect
+        shownBitmap = ImageLoader.load(context, url)
+        loadedUrl = url
+    }
+    LaunchedEffect(pendingIndex) {
+        val target = pendingIndex ?: return@LaunchedEffect
+        pendingBitmap = ImageLoader.load(context, urls.getOrNull(target).orEmpty())
+    }
+    // 滑入动画进度：0 屏外 → 1 到位；完成后提交目标位置（已加载图直接带入，不重载闪空）
+    val slideProgress = remember { Animatable(0f) }
+    LaunchedEffect(pendingIndex, pendingBitmap) {
+        if (pendingIndex == null || pendingBitmap == null) return@LaunchedEffect
+        slideProgress.snapTo(0f)
+        slideProgress.animateTo(1f, tween(SLIDE_DURATION_MS))
+        val target = pendingIndex
+        if (target != null) {
+            shownBitmap = pendingBitmap
+            loadedUrl = urls.getOrNull(target).orEmpty()
+            shownIndex = target
+            onIndexChange(target)
+        }
+        pendingIndex = null
+        pendingBitmap = null
+    }
+    var scale by remember(shownIndex) { mutableFloatStateOf(1f) }
+    var offset by remember(shownIndex) { mutableStateOf(Offset.Zero) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -199,7 +230,7 @@ fun ImageViewer(
                 Modifier
                     .fillMaxSize()
                     .background(Color.Black)
-                    .pointerInput(state.index) {
+                    .pointerInput(shownIndex) {
                         // PointerInputScope（1.7.x）不是 CoroutineScope，并发手势需 coroutineScope 包裹
                         coroutineScope {
                             launch {
@@ -225,13 +256,18 @@ fun ImageViewer(
                             }
                             launch {
                                 // 未缩放时横向滑动切换同组图片：抬手一次只切一张
-                                // （长拖动若边拖边切会连跳多张）
+                                // （长拖动若边拖边切会连跳多张）；目标图就绪后滑入
                                 var accum = 0f
                                 detectHorizontalDragGestures(
                                     onDragStart = { accum = 0f },
                                     onDragEnd = {
                                         if (scale <= 1.01f && kotlin.math.abs(accum) > 120f) {
-                                            onIndexChange(state.index + if (accum < 0) 1 else -1)
+                                            val target =
+                                                (shownIndex + if (accum < 0) 1 else -1)
+                                                    .coerceIn(urls.indices)
+                                            if (pendingIndex == null && target != shownIndex) {
+                                                pendingIndex = target
+                                            }
                                         }
                                         accum = 0f
                                     },
@@ -246,25 +282,26 @@ fun ImageViewer(
                     },
             contentAlignment = Alignment.Center,
         ) {
-            val bmp = bitmap
+            val metrics = context.resources.displayMetrics
+            val density = metrics.density
+            val bmp = shownBitmap
             if (bmp != null) {
                 // 未缩放时等比占满屏幕且不裁剪（contain-fit）：取宽/高两方向缩放比的较小者，
                 // 缩放倍数（1x–5x、双击 2.5x）在此基础上叠加
-                val metrics = context.resources.displayMetrics
-                val density = metrics.density
                 val fit =
                     min(
                         metrics.widthPixels.toFloat() / bmp.width.toFloat(),
                         metrics.heightPixels.toFloat() / bmp.height.toFloat(),
                     )
-                val boxWidth = (bmp.width * fit / density).dp
-                val boxHeight = (bmp.height * fit / density).dp
                 Image(
                     bitmap = bmp.asImageBitmap(),
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
                     modifier =
-                        Modifier.size(boxWidth, boxHeight)
+                        Modifier.size(
+                            (bmp.width * fit / density).dp,
+                            (bmp.height * fit / density).dp,
+                        )
                             .graphicsLayer {
                                 scaleX = scale
                                 scaleY = scale
@@ -275,9 +312,36 @@ fun ImageViewer(
             } else {
                 androidx.compose.material3.CircularProgressIndicator(color = Color.White)
             }
+            // 目标图滑入层：下一张从右滑入、上一张从左滑入（进度 0→1），过程不缩放
+            val pending = pendingBitmap
+            val target = pendingIndex
+            if (pending != null && target != null && target != shownIndex) {
+                val fit =
+                    min(
+                        metrics.widthPixels.toFloat() / pending.width.toFloat(),
+                        metrics.heightPixels.toFloat() / pending.height.toFloat(),
+                    )
+                val direction = if (target > shownIndex) 1f else -1f
+                Image(
+                    bitmap = pending.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier =
+                        Modifier.size(
+                            (pending.width * fit / density).dp,
+                            (pending.height * fit / density).dp,
+                        )
+                            .graphicsLayer {
+                                translationX =
+                                    (1f - slideProgress.value) * direction * metrics.widthPixels
+                            },
+                )
+            }
         }
     }
 }
+
+private const val SLIDE_DURATION_MS = 260
 
 /** 看图加载：按屏宽采样拉取原图（走应用代理设置） */
 private object ImageLoader {

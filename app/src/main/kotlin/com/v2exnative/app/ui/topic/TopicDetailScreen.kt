@@ -132,6 +132,9 @@ fun TopicDetailScreen(
 
     // 评论面板打开时返回键先收起编辑面板（退出编辑），不直接退出帖子
     BackHandler(enabled = composing) { composing = false }
+    // 系统返回键退出帖子显式走 popBackStack：与顶栏返回按钮同一路径，
+    // 保证帖子路由的进入/退出过渡动画生效
+    BackHandler(enabled = !composing) { navController.popBackStack() }
 
     // 楼中楼：子回复紧跟父楼层缩进显示
     val replyNodes =
