@@ -4,7 +4,7 @@
 
 把 V2Fun（React Native 版 V2EX 第三方客户端）的功能集重实现为 Android 原生应用（Kotlin + Jetpack Compose），工程约定与 `ghs-mobile-android` 保持一致。
 
-V2EX 没有公开的内容 API，因此与 V2Fun 相同：**抓取 V2EX 页面 HTML，用 jsoup 解析**；登录态完全靠 Cookie 会话维护。已迁移与未迁移功能清单见主 README。
+站点提供 REST API，本应用未使用；与 V2Fun 相同：**抓取 V2EX 页面 HTML，用 jsoup 解析**，登录态完全靠 Cookie 会话维护。已迁移与未迁移功能清单见主 README。
 
 ## 2. 模块分层
 

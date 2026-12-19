@@ -2,7 +2,7 @@
 
 V2EX 的 Android 原生客户端（Kotlin + Jetpack Compose）。
 
-> V2EX 没有公开的内容 API：本应用抓取 V2EX 页面 HTML 并用 jsoup 解析，登录态靠 Cookie 会话维护。
+> 本应用抓取 V2EX 页面 HTML 并用 jsoup 解析，登录态靠 Cookie 会话维护（站点提供 REST API，本应用未使用）。
 
 ## 文档
 
