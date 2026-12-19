@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -136,7 +134,8 @@ private fun TabPage(
     context: Context,
     blockRules: com.v2exnative.core.data.BlockRules,
 ) {
-    val listState = remember(tab.key) { LazyListState() }
+    // 滚动状态持在 ViewModel：进帖子退出后组合重建仍回到原位置
+    val listState = viewModel.listStateFor(tab.key)
     var blockedExpanded by remember(tab.key) { mutableStateOf(false) }
 
     val (visibleTopics, blockedTopics) =

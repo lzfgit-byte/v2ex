@@ -2,6 +2,7 @@ package com.v2exnative.app.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.compose.foundation.lazy.LazyListState
 import com.v2exnative.core.data.BlockRules
 import com.v2exnative.core.data.V2ex
 import com.v2exnative.core.model.HomeTabConfig
@@ -50,6 +51,11 @@ class HomeViewModel : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+
+    /** 各板块滚动状态：持在 ViewModel（随回退栈存活），进帖子退出后重建组合不丢滚动位置 */
+    private val listStates = mutableMapOf<String, LazyListState>()
+
+    fun listStateFor(tabKey: String): LazyListState = listStates.getOrPut(tabKey) { LazyListState() }
 
     /** 登录态（控制发帖入口） */
     val loggedIn: StateFlow<Boolean> =
