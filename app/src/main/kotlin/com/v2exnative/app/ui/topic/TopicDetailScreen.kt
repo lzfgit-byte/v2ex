@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,7 +75,9 @@ import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.v2exnative.app.theme.LocalV2exColors
 import com.v2exnative.app.ui.common.ErrorState
+import com.v2exnative.app.ui.common.EmojiPickerPanel
 import com.v2exnative.app.ui.common.FullScreenLoading
+import com.v2exnative.app.ui.common.SmileyIcon
 import com.v2exnative.app.ui.common.HtmlText
 import com.v2exnative.app.ui.common.ImageUploadButton
 import com.v2exnative.app.ui.common.NodeTagChip
@@ -648,6 +651,8 @@ private fun ReplyComposerOverlay(
 ) {
     // 预填引用（@用户 #楼层）：前缀变化重置输入态
     var value by remember(prefixText) { mutableStateOf(TextFieldValue(prefixText)) }
+    // 表情面板开关（定义对齐 V2Next 脚本：经典表情码 + Unicode 表情分组）
+    var emojiOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
     Box(Modifier.fillMaxSize()) {
         Box(
@@ -678,6 +683,22 @@ private fun ReplyComposerOverlay(
                 enabled = !replying,
                 shape = RoundedCornerShape(8.dp),
             )
+            if (emojiOpen) {
+                // 表情插入光标处（选区非空时替换选区）
+                EmojiPickerPanel(
+                    onInsert = { code ->
+                        val sel = value.selection
+                        val start = min(sel.start, sel.end)
+                        val end = max(sel.start, sel.end)
+                        value =
+                            TextFieldValue(
+                                text = value.text.substring(0, start) + code + value.text.substring(end),
+                                selection = TextRange(start + code.length),
+                            )
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(200.dp),
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -716,6 +737,11 @@ private fun ReplyComposerOverlay(
                         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                     },
                 )
+                Spacer(Modifier.width(8.dp))
+                // 表情入口用站点回复框同款圆框笑脸符号（展开/收起表情面板）
+                IconButton(onClick = { emojiOpen = !emojiOpen }) {
+                    SmileyIcon(tint = if (emojiOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                }
                 Spacer(Modifier.weight(1f))
                 // 不立即清空输入：发送成功后面板随 onSend 成功收起（输入态重置）；
                 // 失败时保留内容便于修改重发
