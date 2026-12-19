@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.v2exnative.core.data.V2ex
+import com.v2exnative.core.model.Draft
 import com.v2exnative.core.model.NodeOption
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,10 +14,17 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-/** 发帖：对应 V2Fun 的 topicRouter.write + 草稿持久化（topicDraftAtom）；
+/** 发帖：对应 V2Fun 的 topicRouter.write；草稿本机显式保存（存为草稿）、编辑已存草稿自动续存；
  *  带 topicId 为编辑模式：预填编辑表单（正文/语法）+ 原帖标题/节点，保存走 /edit（节点变更走 /move） */
-class WriteViewModel(context: Context, private val editTopicId: Long? = null) : ViewModel() {
+class WriteViewModel(
+    context: Context,
+    private val editTopicId: Long? = null,
+    private val draftId: Long? = null,
+) : ViewModel() {
 
     /** 编辑模式：预填原帖内容并保存编辑，不读写草稿 */
     val editing: Boolean = editTopicId != null
@@ -43,10 +51,11 @@ class WriteViewModel(context: Context, private val editTopicId: Long? = null) : 
                 }
     }
 
-    private val prefs =
-        context.applicationContext.getSharedPreferences("topic_draft", Context.MODE_PRIVATE)
+    private val store = V2ex.draftStore
+    /** 当前草稿 id：null=新帖未存草稿；非 null=二次编辑已存草稿（改动自动续存） */
+    private var currentDraftId: Long? = draftId
 
-    private val _uiState = MutableStateFlow(if (editTopicId != null) UiState() else loadDraft())
+    private val _uiState = MutableStateFlow(initialState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
     /** 发布成功事件：新帖 id（UI 消费后跳转详情页） */
@@ -88,33 +97,37 @@ class WriteViewModel(context: Context, private val editTopicId: Long? = null) : 
         }
     }
 
-    private fun loadDraft(): UiState =
-        UiState(
-            title = prefs.getString("title", "").orEmpty(),
-            nodeName = prefs.getString("node", "").orEmpty(),
-            nodeTitle = prefs.getString("nodeTitle", "").orEmpty(),
-            content = prefs.getString("content", "").orEmpty(),
-            syntax = prefs.getString("syntax", "default").orEmpty(),
+    /** 新帖空白；带 draftId 预填该草稿 */
+    private fun initialState(): UiState {
+        if (editTopicId != null) return UiState()
+        val draft = draftId?.let { store.get(it) } ?: return UiState()
+        return UiState(
+            title = draft.title,
+            nodeName = draft.nodeName,
+            nodeTitle = draft.nodeTitle,
+            content = draft.content,
+            syntax = draft.syntax,
         )
+    }
 
     fun onTitleChange(value: String) {
         _uiState.update { it.copy(title = value, error = null) }
-        saveDraft()
+        persistIfDraft()
     }
 
     fun onContentChange(value: String) {
         _uiState.update { it.copy(content = value, error = null) }
-        saveDraft()
+        persistIfDraft()
     }
 
     fun onNodeSelected(node: NodeOption) {
         _uiState.update { it.copy(nodeName = node.name, nodeTitle = node.title, error = null) }
-        saveDraft()
+        persistIfDraft()
     }
 
     fun onSyntaxChange(syntax: String) {
         _uiState.update { it.copy(syntax = syntax) }
-        saveDraft()
+        persistIfDraft()
     }
 
     /** 图片上传成功：以 Markdown 图片语法追加进正文（网页端与本应用均渲染为图） */
@@ -168,15 +181,16 @@ class WriteViewModel(context: Context, private val editTopicId: Long? = null) : 
         viewModelScope.launch {
             _uiState.update { it.copy(submitting = true, error = null) }
             try {
-                val topicId =
-                    V2ex.topicRepository.write(
-                        title = title,
-                        content = content.ifBlank { null },
-                        nodeName = nodeName,
-                        syntax = state.syntax,
-                        once = once,
-                    )
-                clearDraft()
+                    val topicId =
+                        V2ex.topicRepository.write(
+                            title = title,
+                            content = content.ifBlank { null },
+                            nodeName = nodeName,
+                            syntax = state.syntax,
+                            once = once,
+                        )
+                // 草稿已发布：从草稿列表移除
+                currentDraftId?.let { store.remove(it) }
                 _published.tryEmit(topicId)
             } catch (error: Exception) {
                 _uiState.update {
@@ -186,19 +200,29 @@ class WriteViewModel(context: Context, private val editTopicId: Long? = null) : 
         }
     }
 
-    private fun saveDraft() {
-        if (editTopicId != null) return // 编辑模式不写草稿
-        val state = _uiState.value
-        prefs.edit()
-            .putString("title", state.title)
-            .putString("node", state.nodeName)
-            .putString("nodeTitle", state.nodeTitle)
-            .putString("content", state.content)
-            .putString("syntax", state.syntax)
-            .apply()
+    /** 显式存为草稿：首次新建条目、二次编辑更新该条目；成功后 UI 提示并留在编辑页 */
+    fun saveDraft() {
+        if (editing) return
+        val id = currentDraftId ?: System.currentTimeMillis()
+        currentDraftId = id
+        store.save(currentDraft())
     }
 
-    private fun clearDraft() {
-        prefs.edit().clear().apply()
+    /** 已存草稿的改动自动续存（新帖未存前不落盘） */
+    private fun persistIfDraft() {
+        if (editing || currentDraftId == null) return
+        store.save(currentDraft())
     }
+
+    private fun currentDraft(): Draft =
+        Draft(
+            id = currentDraftId ?: System.currentTimeMillis(),
+            title = _uiState.value.title,
+            nodeName = _uiState.value.nodeName,
+            nodeTitle = _uiState.value.nodeTitle,
+            content = _uiState.value.content,
+            syntax = _uiState.value.syntax,
+            savedAt =
+                SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date()),
+        )
 }

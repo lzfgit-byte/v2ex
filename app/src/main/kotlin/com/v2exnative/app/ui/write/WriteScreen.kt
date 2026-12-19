@@ -55,16 +55,18 @@ import java.util.Base64
 import kotlin.math.max
 import kotlin.math.min
 
-/** 创作新主题：节点选择 + 标题 + 正文（格式切换）+ 发布；带 topicId 为编辑模式（预填原帖、保存编辑） */
+/** 创作新主题：节点选择 + 标题 + 正文（格式切换）+ 发布 + 存为草稿；
+ *  带 topicId 为编辑模式（预填原帖、保存编辑）；带 draftId 为草稿二次编辑（改动自动续存） */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WriteScreen(
     navController: NavController,
     topicId: Long? = null,
+    draftId: Long? = null,
 ) {
     val context = LocalContext.current
     val viewModel: WriteViewModel =
-        viewModel(factory = vmFactory { WriteViewModel(context, topicId) })
+        viewModel(factory = vmFactory { WriteViewModel(context, topicId, draftId) })
     val state by viewModel.uiState.collectAsState()
     var showNodePicker by remember { mutableStateOf(false) }
     // 正文用 TextFieldValue 承载选区（+ Base64 需要）
@@ -83,7 +85,8 @@ fun WriteScreen(
     LaunchedEffect(Unit) {
         viewModel.published.collect { topicId ->
             navController.navigate("topic/$topicId") {
-                popUpTo("write") { inclusive = true }
+                // 草稿二次编辑的路由带参数，按对应路由回退
+                popUpTo(if (draftId != null) "write/{draftId}" else "write") { inclusive = true }
             }
         }
     }
@@ -104,6 +107,23 @@ fun WriteScreen(
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    }
+                },
+                actions = {
+                    // 显式存为草稿：首次新建条目；二次编辑更新该条目（后续改动自动续存）
+                    if (!viewModel.editing) {
+                        Text(
+                            text = "存为草稿",
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier =
+                                Modifier.padding(horizontal = 12.dp)
+                                    .clickable {
+                                        viewModel.saveDraft()
+                                        Toast.makeText(context, "已存为草稿", Toast.LENGTH_SHORT)
+                                            .show()
+                                    },
+                        )
                     }
                 },
             )

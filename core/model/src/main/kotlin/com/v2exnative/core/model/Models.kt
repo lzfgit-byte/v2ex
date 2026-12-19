@@ -191,3 +191,15 @@ data class ImgurUpload(
     val time: String,
     val link: String,
 )
+
+/** 主题草稿（本机持久化）：创作页显式保存；草稿列表支持一键发送与二次编辑 */
+data class Draft(
+    val id: Long,
+    val title: String,
+    val nodeName: String,
+    val nodeTitle: String,
+    val content: String,
+    /** "default"=V2EX 原生格式，"markdown"=Markdown */
+    val syntax: String = "default",
+    val savedAt: String,
+)

@@ -47,6 +47,7 @@ import com.v2exnative.app.ui.profile.ProfileScreen
 import com.v2exnative.app.ui.balance.BalanceScreen
 import com.v2exnative.app.ui.notes.NoteEditScreen
 import com.v2exnative.app.ui.notes.NotesScreen
+import com.v2exnative.app.ui.drafts.DraftsScreen
 import com.v2exnative.app.ui.uploads.ImgurUploadsScreen
 import com.v2exnative.app.ui.proxy.ProxyScreen
 import com.v2exnative.app.ui.recent.RecentTopicsScreen
@@ -190,11 +191,17 @@ fun V2exNativeApp(settingsRepository: SettingsRepository) {
             composable("proxy") { ProxyScreen(navController) }
             composable("balance") { BalanceScreen(navController) }
             composable("notes") { NotesScreen(navController) }
+            composable("drafts") { DraftsScreen(navController) }
             composable("imgurUploads") { ImgurUploadsScreen(navController) }
             composable("noteEdit/{noteId}") { entry ->
                 NoteEditScreen(navController, entry.arguments?.getString("noteId")?.toLongOrNull() ?: 0L)
             }
             composable("write") { WriteScreen(navController) }
+            // 草稿二次编辑：带 draftId 进创作页（预填草稿、改动自动续存）
+            composable("write/{draftId}") { entry ->
+                val draftId = entry.arguments?.getString("draftId")?.toLongOrNull()
+                WriteScreen(navController, draftId = draftId)
+            }
             composable("edit/{topicId}") { entry ->
                 val topicId = entry.arguments?.getString("topicId")?.toLongOrNull() ?: 0L
                 WriteScreen(navController, topicId)
