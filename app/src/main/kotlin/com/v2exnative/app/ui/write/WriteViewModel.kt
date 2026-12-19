@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.v2exnative.core.data.V2ex
+import com.v2exnative.core.model.NodeOption
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -19,10 +20,23 @@ class WriteViewModel(context: Context) : ViewModel() {
     data class UiState(
         val title: String = "",
         val nodeName: String = "",
+        val nodeTitle: String = "",
         val content: String = "",
+        /** "default"=V2EX 原生格式，"markdown"=Markdown */
+        val syntax: String = "default",
         val submitting: Boolean = false,
         val error: String? = null,
-    )
+    ) {
+        /** 节点字段展示文案：「标题 / 名称」 */
+        val nodeDisplay: String
+            get() =
+                when {
+                    nodeTitle.isNotEmpty() && nodeName.isNotEmpty() -> "$nodeTitle / $nodeName"
+                    nodeName.isNotEmpty() -> nodeName
+                    nodeTitle.isNotEmpty() -> nodeTitle
+                    else -> ""
+                }
+    }
 
     private val prefs =
         context.applicationContext.getSharedPreferences("topic_draft", Context.MODE_PRIVATE)
@@ -38,7 +52,9 @@ class WriteViewModel(context: Context) : ViewModel() {
         UiState(
             title = prefs.getString("title", "").orEmpty(),
             nodeName = prefs.getString("node", "").orEmpty(),
+            nodeTitle = prefs.getString("nodeTitle", "").orEmpty(),
             content = prefs.getString("content", "").orEmpty(),
+            syntax = prefs.getString("syntax", "default").orEmpty(),
         )
 
     fun onTitleChange(value: String) {
@@ -46,13 +62,18 @@ class WriteViewModel(context: Context) : ViewModel() {
         saveDraft()
     }
 
-    fun onNodeChange(value: String) {
-        _uiState.update { it.copy(nodeName = value, error = null) }
+    fun onContentChange(value: String) {
+        _uiState.update { it.copy(content = value, error = null) }
         saveDraft()
     }
 
-    fun onContentChange(value: String) {
-        _uiState.update { it.copy(content = value, error = null) }
+    fun onNodeSelected(node: NodeOption) {
+        _uiState.update { it.copy(nodeName = node.name, nodeTitle = node.title, error = null) }
+        saveDraft()
+    }
+
+    fun onSyntaxChange(syntax: String) {
+        _uiState.update { it.copy(syntax = syntax) }
         saveDraft()
     }
 
@@ -89,7 +110,7 @@ class WriteViewModel(context: Context) : ViewModel() {
                         title = title,
                         content = content.ifBlank { null },
                         nodeName = nodeName,
-                        syntax = "markdown",
+                        syntax = state.syntax,
                         once = once,
                     )
                 clearDraft()
@@ -107,7 +128,9 @@ class WriteViewModel(context: Context) : ViewModel() {
         prefs.edit()
             .putString("title", state.title)
             .putString("node", state.nodeName)
+            .putString("nodeTitle", state.nodeTitle)
             .putString("content", state.content)
+            .putString("syntax", state.syntax)
             .apply()
     }
 

@@ -153,6 +153,19 @@ class TopicDetailViewModel(private val topicId: Long) : ViewModel() {
         }
     }
 
+    /** 忽略/取消忽略帖子 */
+    fun ignore(cancel: Boolean) {
+        val once = requireOnce() ?: return
+        viewModelScope.launch {
+            try {
+                V2ex.topicRepository.ignore(topicId, once, cancel)
+                _uiState.update { it.copy(actionMessage = if (cancel) "取消忽略成功" else "忽略成功") }
+            } catch (error: Exception) {
+                _uiState.update { it.copy(actionMessage = error.message ?: "操作失败") }
+            }
+        }
+    }
+
     fun thankReply(replyId: Long) {
         val reply = _uiState.value.replies.firstOrNull { it.id == replyId } ?: return
         val once = requireOnce() ?: return

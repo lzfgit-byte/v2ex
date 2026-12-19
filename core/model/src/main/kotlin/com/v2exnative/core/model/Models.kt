@@ -12,6 +12,22 @@ data class NodeRef(
     val title: String,
 )
 
+/** 节点选择器选项（/api/nodes/all.json 全量列表项） */
+data class NodeOption(
+    val name: String,
+    val title: String,
+    val avatar: String? = null,
+)
+
+/** VXNA 活动条目（/xna 页面）；[id] 为目标页链接 */
+data class Xna(
+    val id: String,
+    val title: String,
+    val member: MemberRef? = null,
+    val node: NodeRef? = null,
+    val lastTouched: String? = null,
+)
+
 /**
  * 回复。支持楼中楼：[parentId] 指向被回复的回复 id，[references] 是回复里显式引用的楼层。
  */

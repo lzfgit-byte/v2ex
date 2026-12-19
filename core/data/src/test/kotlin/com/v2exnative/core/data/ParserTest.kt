@@ -2,6 +2,7 @@ package com.v2exnative.core.data
 
 import com.v2exnative.core.data.parse.ReplyParser
 import com.v2exnative.core.data.parse.TopicParser
+import com.v2exnative.core.data.parse.XnaParser
 import org.jsoup.Jsoup
 import org.junit.jupiter.api.Assumptions
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -425,5 +426,32 @@ class ParserTest {
             )
         }
         File("../../tmp/diag_hot.txt").writeText(report.toString())
+    }
+
+    @Test
+    fun `parse xna entries`() {
+        val html =
+            """
+            <div class="cell xna-entry">
+              <div class="xna-entry-avatar-container">
+                <a href="/member/alice"><img data-src="https://cdn.example.com/a.png" alt="alice"/></a>
+              </div>
+              <div class="xna-entry-title"><a href="/t/123">Hello XNA</a></div>
+              <a class="node" href="/go/tech">Tech</a>
+              <span class="xna-entry-date">2 小时前</span>
+            </div>
+            """.trimIndent()
+
+        val xnas = XnaParser.parseItems(Jsoup.parse(html))
+
+        assertEquals(1, xnas.size)
+        val xna = xnas[0]
+        assertEquals("/t/123", xna.id)
+        assertEquals("Hello XNA", xna.title)
+        assertEquals("alice", xna.member?.username)
+        assertEquals("https://cdn.example.com/a.png", xna.member?.avatar)
+        assertEquals("tech", xna.node?.name)
+        assertEquals("Tech", xna.node?.title)
+        assertEquals("2 小时前", xna.lastTouched)
     }
 }

@@ -22,6 +22,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.v2exnative.app.settings.SettingsRepository
 import com.v2exnative.app.ui.home.HomeScreen
+import com.v2exnative.app.ui.hometabs.SortTabsScreen
 import com.v2exnative.app.ui.login.LoginScreen
 import com.v2exnative.app.ui.member.MemberScreen
 import com.v2exnative.app.ui.node.NodeScreen
@@ -137,6 +138,7 @@ fun V2exNativeApp(settingsRepository: SettingsRepository) {
             composable("blocks") { BlockListScreen(navController) }
             composable("proxy") { ProxyScreen(navController) }
             composable("write") { WriteScreen(navController) }
+            composable("sortTabs") { SortTabsScreen(navController) }
             composable("login") { LoginScreen(navController) }
         }
     }

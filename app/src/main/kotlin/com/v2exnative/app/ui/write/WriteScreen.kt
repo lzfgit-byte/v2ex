@@ -1,24 +1,30 @@
 package com.v2exnative.app.ui.write
 
-import androidx.compose.foundation.layout.Column
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -26,16 +32,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import com.v2exnative.app.ui.common.vmFactory
 import com.v2exnative.app.ui.common.ImageUploadButton
+import com.v2exnative.app.ui.common.NodePickerOverlay
+import com.v2exnative.app.ui.common.PrimaryPillButton
+import com.v2exnative.app.ui.common.vmFactory
+import java.util.Base64
+import kotlin.math.max
+import kotlin.math.min
 
+/** 创作新主题：节点选择 + 标题 + 正文（格式切换）+ 发布 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WriteScreen(
@@ -45,6 +64,9 @@ fun WriteScreen(
     val viewModel: WriteViewModel =
         viewModel(factory = vmFactory { WriteViewModel(context) })
     val state by viewModel.uiState.collectAsState()
+    var showNodePicker by remember { mutableStateOf(false) }
+    // 正文用 TextFieldValue 承载选区（+ Base64 需要）
+    var contentValue by remember { mutableStateOf(TextFieldValue()) }
 
     // 发布成功：回到首页并打开新帖
     LaunchedEffect(Unit) {
@@ -58,7 +80,7 @@ fun WriteScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("发帖") },
+                title = { Text("创作新主题") },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
@@ -68,53 +90,131 @@ fun WriteScreen(
         },
     ) { padding ->
         Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+            modifier =
+                Modifier.padding(padding)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
         ) {
-            OutlinedTextField(
-                value = state.nodeName,
-                onValueChange = viewModel::onNodeChange,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("节点") },
-                placeholder = { Text("如 dev、share、qna") },
-                singleLine = true,
+            Text(
+                text = "节点",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
+            Spacer(Modifier.height(6.dp))
+            // 只读字段框：点击打开节点选择器（输入框会吞点击，故自绘）
+            Box(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(4.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(4.dp))
+                        .clickable { showNodePicker = true }
+                        .padding(horizontal = 12.dp, vertical = 14.dp),
+            ) {
+                Text(
+                    text = state.nodeDisplay.ifEmpty { "请选择主题节点" },
+                    fontSize = 16.sp,
+                    color =
+                        if (state.nodeDisplay.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant
+                        else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
+
             Spacer(Modifier.height(12.dp))
+            Text(
+                text = "标题",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(6.dp))
             OutlinedTextField(
                 value = state.title,
                 onValueChange = viewModel::onTitleChange,
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("标题") },
+                placeholder = {
+                    Text(text = "请输入标题", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                },
                 singleLine = true,
             )
+
             Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "正文",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SyntaxOption(
+                        label = "V2EX 原生格式",
+                        selected = state.syntax == "default",
+                        onClick = { viewModel.onSyntaxChange("default") },
+                    )
+                    SyntaxOption(
+                        label = "Markdown",
+                        selected = state.syntax == "markdown",
+                        onClick = { viewModel.onSyntaxChange("markdown") },
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
             OutlinedTextField(
-                value = state.content,
-                onValueChange = viewModel::onContentChange,
+                value = contentValue,
+                onValueChange = {
+                    contentValue = it
+                    viewModel.onContentChange(it.text)
+                },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
-                label = { Text("正文（Markdown）") },
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "草稿自动保存在本机；正文支持 Markdown 语法。",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                placeholder = {
+                    Text(
+                        text = "标题如果能够表达完整内容，则正文可以为空",
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                colors =
+                    OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    ),
             )
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.End,
             ) {
-                ImageUploadButton(onUploaded = viewModel::appendImage, onError = viewModel::reportError)
-                Text(
-                    text = "上传后直链会插入正文",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                PrimaryPillButton(
+                    text = "+ Base64",
+                    onClick = {
+                        val selection = contentValue.selection
+                        val start = min(selection.start, selection.end)
+                        val end = max(selection.start, selection.end)
+                        if (start == end) {
+                            Toast.makeText(context, "请选择文字后再点击", Toast.LENGTH_SHORT).show()
+                        } else {
+                            val encoded =
+                                Base64.getEncoder()
+                                    .encodeToString(
+                                        contentValue.text.substring(start, end).toByteArray()
+                                    )
+                            val next =
+                                contentValue.text.substring(0, start) +
+                                    encoded +
+                                    contentValue.text.substring(end)
+                            contentValue = TextFieldValue(text = next)
+                            viewModel.onContentChange(next)
+                        }
+                    },
                 )
+                Spacer(Modifier.width(8.dp))
+                ImageUploadButton(onUploaded = viewModel::appendImage, onError = viewModel::reportError)
             }
 
             state.error?.let {
@@ -123,13 +223,46 @@ fun WriteScreen(
             }
 
             Spacer(Modifier.height(16.dp))
-            Button(
-                onClick = viewModel::submit,
-                enabled = !state.submitting,
-                modifier = Modifier.fillMaxWidth(),
+            // 发布主题：foreground 色全圆大按钮
+            androidx.compose.foundation.layout.Box(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                        .background(MaterialTheme.colorScheme.onSurface)
+                        .clickable(enabled = !state.submitting, onClick = viewModel::submit)
+                        .padding(vertical = 14.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(if (state.submitting) "发布中..." else "发布")
+                Text(
+                    text = if (state.submitting) "发布中..." else "发布主题",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.background,
+                )
             }
         }
     }
+
+    if (showNodePicker) {
+        NodePickerOverlay(
+            onSelect = { node ->
+                viewModel.onNodeSelected(node)
+                showNodePicker = false
+            },
+            onDismiss = { showNodePicker = false },
+        )
+    }
+}
+
+@Composable
+private fun SyntaxOption(label: String, selected: Boolean, onClick: () -> Unit) {
+    Text(
+        text = label,
+        fontSize = 13.sp,
+        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+        color =
+            if (selected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.clickable(onClick = onClick),
+    )
 }

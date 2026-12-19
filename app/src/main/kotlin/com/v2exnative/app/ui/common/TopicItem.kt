@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -27,8 +29,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.v2exnative.core.model.Topic
+import com.v2exnative.core.model.Xna
 
-/** 首页/节点页的帖子列表项 */
+/** 节点标签 chip（base200 底、小字、点击进节点） */
+@Composable
+fun NodeTagChip(
+    title: String,
+    onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = title,
+        fontSize = 12.sp,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier =
+            modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(4.dp))
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/** 首页/节点页的帖子列表项：节点 chip + 标题 / 元信息一行 */
 @Composable
 fun TopicItem(
     topic: Topic,
@@ -40,6 +63,10 @@ fun TopicItem(
     /** 置灰项下方的原因说明 */
     subtitle: String? = null,
 ) {
+    val titleColor =
+        if (dimmed) MaterialTheme.colorScheme.onSurfaceVariant
+        else MaterialTheme.colorScheme.onSurface
+
     Row(
         modifier =
             Modifier.fillMaxWidth()
@@ -50,58 +77,46 @@ fun TopicItem(
             model = topic.member?.avatar,
             contentDescription = topic.member?.username,
             modifier =
-                Modifier.size(36.dp)
+                Modifier.size(24.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .then(
+                        if (onMemberClick != null) Modifier.clickable(onClick = onMemberClick)
+                        else Modifier
+                    ),
         )
-        Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
-            Text(
-                text = topic.title,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color =
-                    if (dimmed) MaterialTheme.colorScheme.onSurfaceVariant
-                    else MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(4.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+        Column(modifier = Modifier.padding(start = 10.dp).weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 topic.node?.let { node ->
+                    NodeTagChip(title = node.title, onClick = onNodeClick)
+                    Spacer(Modifier.width(6.dp))
+                }
+                if (topic.pinToTop) {
                     Text(
-                        text = node.title,
-                        color = MaterialTheme.colorScheme.primary,
+                        text = "置顶",
                         fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.error,
                         modifier =
-                            if (onNodeClick != null) Modifier.clickable(onClick = onNodeClick)
-                            else Modifier,
+                            Modifier.padding(end = 6.dp),
                     )
                 }
-                topic.member?.username?.let { username ->
-                    Text(
-                        text = username,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier =
-                            if (onMemberClick != null) Modifier.clickable(onClick = onMemberClick)
-                            else Modifier,
-                    )
-                }
-                topic.lastTouched?.let {
-                    Text(
-                        text = it,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp,
-                    )
-                }
+                Text(
+                    text = topic.title,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = titleColor,
+                )
             }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = metaLine(topic),
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             if (!subtitle.isNullOrBlank()) {
                 Spacer(Modifier.height(2.dp))
                 Text(
@@ -111,26 +126,81 @@ fun TopicItem(
                 )
             }
         }
-        Column(
-            horizontalAlignment = Alignment.End,
-            modifier = Modifier.padding(start = 8.dp),
-        ) {
+    }
+}
+
+/** 元信息一行：赞同 / 回复 / 相对时间 / 最后回复于（`·` 分隔） */
+private fun metaLine(topic: Topic): String =
+    listOfNotNull(
+        topic.votes.takeIf { it > 0 }?.let { "$it 赞同" },
+        topic.replyCount.takeIf { it > 0 }?.let { "$it 回复" },
+        topic.lastTouched,
+        topic.lastReplyBy?.let { "最后回复于$it" },
+    )
+        .joinToString(" · ")
+
+/** VXNA 活动列表项：用户名 + 节点 chip / 标题 / 时间 */
+@Composable
+fun XnaItem(
+    xna: Xna,
+    onClick: () -> Unit,
+    onNodeClick: (() -> Unit)? = null,
+    onMemberClick: (() -> Unit)? = null,
+) {
+    Row(
+        modifier =
+            Modifier.fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        AsyncImage(
+            model = xna.member?.avatar,
+            contentDescription = xna.member?.username,
+            modifier =
+                Modifier.size(24.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .then(
+                        if (onMemberClick != null) Modifier.clickable(onClick = onMemberClick)
+                        else Modifier
+                    ),
+        )
+        Column(modifier = Modifier.padding(start = 10.dp).weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                xna.member?.username?.let { username ->
+                    Text(
+                        text = username,
+                        fontSize = 15.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier =
+                            if (onMemberClick != null) Modifier.clickable(onClick = onMemberClick)
+                            else Modifier,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
+                xna.node?.let { node ->
+                    NodeTagChip(title = node.title, onClick = onNodeClick)
+                }
+            }
+            Spacer(Modifier.height(4.dp))
             Text(
-                text = topic.replyCount.toString(),
+                text = xna.title,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
                 fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
-            Text(
-                text = "回复",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (topic.votes > 0) {
+            xna.lastTouched?.let { touched ->
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "${topic.votes} 赞",
-                    fontSize = 11.sp,
+                    text = touched,
+                    fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

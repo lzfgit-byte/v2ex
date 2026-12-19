@@ -1,5 +1,6 @@
 package com.v2exnative.app.ui.topic
 
+import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -22,11 +25,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.filled.ArrowCircleUp
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.outlined.ModeComment
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,29 +52,40 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
+import com.v2exnative.app.theme.LocalV2exColors
 import com.v2exnative.app.ui.common.ErrorState
 import com.v2exnative.app.ui.common.FullScreenLoading
 import com.v2exnative.app.ui.common.HtmlText
 import com.v2exnative.app.ui.common.ImageUploadButton
+import com.v2exnative.app.ui.common.NodeTagChip
+import com.v2exnative.app.ui.common.PrimaryPillButton
 import com.v2exnative.app.ui.common.handleInternalLink
 import com.v2exnative.app.ui.common.vmFactory
+import com.v2exnative.core.data.V2ex
 import com.v2exnative.core.model.Reply
 import com.v2exnative.core.model.ReplyQuote
 import com.v2exnative.core.model.Supplement
 import com.v2exnative.core.model.Topic
+import java.util.Base64
+import kotlinx.coroutines.launch
+import kotlin.math.max
+import kotlin.math.min
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,12 +101,15 @@ fun TopicDetailScreen(
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val listState = rememberLazyListState()
+    var composing by remember { mutableStateOf(false) }
+    var menuExpanded by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     // 楼中楼：子回复紧跟父楼层缩进显示
     val replyNodes =
         remember(state.replies) { ReplyTree.flatten(ReplyTree.build(state.replies)) }
 
-    // 滚动接近底部时自动加载下一页回复（避免用户漏掉「加载更多」按钮）
+    // 滚动接近底部时自动加载下一页回复
     LaunchedEffect(listState) {
         snapshotFlow {
             val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
@@ -118,8 +143,21 @@ fun TopicDetailScreen(
             )
         },
         bottomBar = {
-            if (state.topic != null) {
-                ReplyBox(replying = state.replying, onSend = viewModel::reply)
+            val topic = state.topic ?: return@Scaffold
+            if (!composing) {
+                TopicActionBar(
+                    topic = topic,
+                    onScrollTop = { scope.launch { listState.scrollToItem(0) } },
+                    onReply = { composing = true },
+                    onMemberClick = {
+                        topic.member?.username?.let { navController.navigate("member/$it") }
+                    },
+                    onVoteUp = { viewModel.vote(true) },
+                    onVoteDown = { viewModel.vote(false) },
+                    onThank = { viewModel.thank() },
+                    onLike = { viewModel.toggleLike() },
+                    onIgnore = { viewModel.ignore(topic.ignored) },
+                )
             }
         },
     ) { padding ->
@@ -138,80 +176,111 @@ fun TopicDetailScreen(
             }
 
             else -> {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.padding(padding).fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 12.dp),
-                ) {
-                    state.topic?.let { topic ->
-                        item {
-                            TopicHeader(
-                                topic = topic,
-                                onNodeClick =
-                                    topic.node?.let { node ->
-                                        { navController.navigate("node/${node.name}") }
+                Box(Modifier.padding(padding).fillMaxSize()) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = 12.dp),
+                    ) {
+                        state.topic?.let { topic ->
+                            val self =
+                                V2ex.client.profileStore.profile.value?.username == topic.member?.username
+                            item {
+                                TopicHeader(
+                                    topic = topic,
+                                    menuExpanded = menuExpanded,
+                                    onMenuToggle = { menuExpanded = !menuExpanded },
+                                    onNodeClick =
+                                        topic.node?.let { node ->
+                                            { navController.navigate("node/${node.name}") }
+                                        },
+                                    onMemberClick =
+                                        topic.member?.username?.let { username ->
+                                            { navController.navigate("member/$username") }
+                                        },
+                                    onShare = {
+                                        menuExpanded = false
+                                        val url = V2ex.client.resolveUrl("/t/${topic.id}")
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_SEND)
+                                                .setType("text/plain")
+                                                .putExtra(Intent.EXTRA_TEXT, url)
+                                        )
                                     },
-                                onMemberClick =
-                                    topic.member?.username?.let { username ->
-                                        { navController.navigate("member/$username") }
+                                    onIgnore = {
+                                        menuExpanded = false
+                                        viewModel.ignore(topic.ignored)
                                     },
-                            )
+                                    showIgnore = !self,
+                                )
+                            }
+                            item {
+                                Text(
+                                    text = topic.title,
+                                    modifier =
+                                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    fontSize = 21.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                            item {
+                                HtmlText(
+                                    html = topic.parsedContent ?: topic.content,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    textColor = MaterialTheme.colorScheme.onSurface,
+                                    onInternalLinkClick = { href ->
+                                        handleInternalLink(href, navController, context)
+                                    },
+                                )
+                            }
+                            items(topic.supplements.size) { index ->
+                                SupplementCard(topic.supplements[index], index)
+                            }
                         }
-                        item {
-                            HtmlText(
-                                html = topic.parsedContent ?: topic.content,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                textColor = MaterialTheme.colorScheme.onSurface,
+
+                        items(replyNodes.size) { index ->
+                            val node = replyNodes[index]
+                            ReplyItem(
+                                reply = node.reply,
+                                depth = node.depth,
+                                onThank = { viewModel.thankReply(node.reply.id) },
+                                onMemberClick = {
+                                    navController.navigate("member/${node.reply.member.username}")
+                                },
                                 onInternalLinkClick = { href ->
                                     handleInternalLink(href, navController, context)
                                 },
                             )
-                        }
-                        items(topic.supplements.size) { index ->
-                            SupplementCard(topic.supplements[index])
-                        }
-                        item {
-                            ActionRow(
-                                topic = topic,
-                                onLike = viewModel::toggleLike,
-                                onThank = viewModel::thank,
-                                onVoteUp = { viewModel.vote(true) },
-                                onVoteDown = { viewModel.vote(false) },
-                            )
                             HorizontalDivider()
                         }
-                    }
 
-                    items(replyNodes.size) { index ->
-                        val node = replyNodes[index]
-                        ReplyItem(
-                            reply = node.reply,
-                            depth = node.depth,
-                            onThank = { viewModel.thankReply(node.reply.id) },
-                            onMemberClick = {
-                                navController.navigate("member/${node.reply.member.username}")
-                            },
-                            onInternalLinkClick = { href ->
-                                handleInternalLink(href, navController, context)
-                            },
-                        )
-                        HorizontalDivider()
-                    }
-
-                    if (state.page > 0 && state.page < state.lastPage) {
-                        item {
-                            Box(
-                                Modifier.fillMaxWidth().padding(16.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                OutlinedButton(
-                                    onClick = viewModel::loadMore,
-                                    enabled = !state.loading,
+                        if (state.page > 0 && state.page < state.lastPage) {
+                            item {
+                                Box(
+                                    Modifier.fillMaxWidth().padding(16.dp),
+                                    contentAlignment = Alignment.Center,
                                 ) {
-                                    Text(if (state.loading) "加载中..." else "加载更多回复")
+                                    OutlinedButton(
+                                        onClick = viewModel::loadMore,
+                                        enabled = !state.loading,
+                                    ) {
+                                        Text(if (state.loading) "加载中..." else "加载更多回复")
+                                    }
                                 }
                             }
                         }
+                    }
+
+                    if (composing) {
+                        ReplyComposerOverlay(
+                            replying = state.replying,
+                            onDismiss = { composing = false },
+                            onSend = { content ->
+                                viewModel.reply(content)
+                                composing = false
+                            },
+                        )
                     }
                 }
             }
@@ -219,11 +288,17 @@ fun TopicDetailScreen(
     }
 }
 
+/** 头部：头像 + 用户名/节点 + 时间·点击 + 更多菜单 */
 @Composable
 private fun TopicHeader(
     topic: Topic,
+    menuExpanded: Boolean,
+    onMenuToggle: () -> Unit,
     onNodeClick: (() -> Unit)?,
     onMemberClick: (() -> Unit)?,
+    onShare: () -> Unit,
+    onIgnore: () -> Unit,
+    showIgnore: Boolean,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -233,116 +308,311 @@ private fun TopicHeader(
             model = topic.member?.avatar,
             contentDescription = topic.member?.username,
             modifier =
-                Modifier.size(44.dp)
+                Modifier.size(48.dp)
                     .clip(CircleShape)
                     .then(if (onMemberClick != null) Modifier.clickable(onClick = onMemberClick) else Modifier),
         )
         Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
-            Text(
-                text = topic.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = topic.member?.username.orEmpty(),
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                topic.node?.let { node ->
+                    Spacer(Modifier.width(8.dp))
+                    NodeTagChip(title = node.title, onClick = onNodeClick)
+                }
+            }
+            Spacer(Modifier.height(4.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                topic.member?.username?.let { username ->
+                topic.created?.let { created ->
                     Text(
-                        text = username,
+                        text = created,
                         fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Medium,
-                        modifier =
-                            if (onMemberClick != null) Modifier.clickable(onClick = onMemberClick)
-                            else Modifier,
-                    )
-                }
-                topic.node?.let { node ->
-                    Text(
-                        text = node.title,
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.secondary,
-                        modifier =
-                            if (onNodeClick != null) Modifier.clickable { onNodeClick() }
-                            else Modifier,
-                    )
-                }
-                topic.created?.let {
-                    Text(
-                        text = it,
-                        fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                Text(
+                    text = "${topic.views} 点击",
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatLabel(topic.views, "点击")
-                StatLabel(topic.likes, "收藏")
-                StatLabel(topic.thanks, "感谢")
+        }
+        Box {
+            IconButton(onClick = onMenuToggle) {
+                Icon(
+                    Icons.Default.MoreVert,
+                    contentDescription = "更多",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            DropdownMenu(expanded = menuExpanded, onDismissRequest = onMenuToggle) {
+                DropdownMenuItem(text = { Text("分享") }, onClick = onShare)
+                if (showIgnore) {
+                    DropdownMenuItem(
+                        text = { Text(if (topic.ignored) "取消忽略" else "忽略") },
+                        onClick = onIgnore,
+                    )
+                }
             }
         }
     }
-    HorizontalDivider()
+    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 }
 
 @Composable
-private fun StatLabel(value: Int, label: String) {
-    Text(
-        text = "$value $label",
-        fontSize = 12.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-@Composable
-private fun SupplementCard(supplement: Supplement) {
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Column(Modifier.padding(12.dp)) {
+private fun SupplementCard(supplement: Supplement, index: Int) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                text = "编辑记录 · ${supplement.created}",
-                fontSize = 11.sp,
+                text = "第${index + 1}条附言",
+                fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(6.dp))
-            HtmlText(
-                html = supplement.parsedContent ?: supplement.content,
+            Text(
+                text = supplement.created,
                 fontSize = 13.sp,
-                textColor = MaterialTheme.colorScheme.onSurface,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        HtmlText(
+            html = supplement.parsedContent ?: supplement.content,
+            fontSize = 14.sp,
+            textColor = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+/** 底部操作条：投票胶囊 + 回顶/感谢/收藏/回复/作者头像 */
+@Composable
+private fun TopicActionBar(
+    topic: Topic,
+    onScrollTop: () -> Unit,
+    onReply: () -> Unit,
+    onMemberClick: () -> Unit,
+    onVoteUp: () -> Unit,
+    onVoteDown: () -> Unit,
+    onThank: () -> Unit,
+    onLike: () -> Unit,
+    onIgnore: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier.fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // 投票胶囊：主色 10% 底 + 赞同/反对
+        Row(
+            modifier =
+                Modifier.clip(RoundedCornerShape(20.dp))
+                    .background(LocalV2exColors.current.primarySoft)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier.clickable(onClick = onVoteUp).padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Default.ThumbUp,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = if (topic.votes > 0) "${topic.votes}" else "赞同",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Box(
+                modifier =
+                    Modifier.width(1.dp)
+                        .height(18.dp)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+            )
+            Box(modifier = Modifier.clickable(onClick = onVoteDown).padding(start = 8.dp)) {
+                Icon(
+                    Icons.Default.ThumbDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(Modifier.clickable(onClick = onScrollTop)) {
+                Icon(
+                    Icons.Default.ArrowCircleUp,
+                    contentDescription = "回到顶部",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+            CountBadge(count = topic.thanks) {
+                Icon(
+                    if (topic.thanked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    contentDescription = "感谢",
+                    tint =
+                        if (topic.thanked) LocalV2exColors.current.heart
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clickable(onClick = onThank).size(24.dp),
+                )
+            }
+            CountBadge(count = topic.likes) {
+                Icon(
+                    if (topic.liked) Icons.Default.Star else Icons.Default.StarBorder,
+                    contentDescription = "收藏",
+                    tint =
+                        if (topic.liked) LocalV2exColors.current.starActive
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clickable(onClick = onLike).size(24.dp),
+                )
+            }
+            CountBadge(count = topic.replyCount) {
+                Icon(
+                    Icons.Outlined.ModeComment,
+                    contentDescription = "回复",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clickable(onClick = onReply).size(24.dp),
+                )
+            }
+            AsyncImage(
+                model = topic.member?.avatar,
+                contentDescription = topic.member?.username,
+                modifier =
+                    Modifier.size(28.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onMemberClick),
             )
         }
     }
 }
 
+/** 图标右上角计数角标 */
 @Composable
-private fun ActionRow(
-    topic: Topic,
-    onLike: () -> Unit,
-    onThank: () -> Unit,
-    onVoteUp: () -> Unit,
-    onVoteDown: () -> Unit,
+private fun CountBadge(count: Int, content: @Composable BoxScope.() -> Unit) {
+    Box {
+        content()
+        if (count > 0) {
+            Text(
+                text = "$count",
+                fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier =
+                    Modifier.align(Alignment.TopEnd)
+                        .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(2.dp))
+                        .padding(horizontal = 2.dp),
+            )
+        }
+    }
+}
+
+/** 评论输入面板：遮罩 + 贴底圆角面板（输入 + Base64/图片/发送） */
+@Composable
+private fun ReplyComposerOverlay(
+    replying: Boolean,
+    onDismiss: () -> Unit,
+    onSend: (String) -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        OutlinedButton(onClick = onLike) {
-            Text(text = if (topic.liked) "已收藏 ${topic.likes}" else "收藏 ${topic.likes}", fontSize = 13.sp)
-        }
-        OutlinedButton(onClick = onThank, enabled = !topic.thanked) {
-            Text(text = if (topic.thanked) "已感谢" else "感谢 ${topic.thanks}", fontSize = 13.sp)
-        }
-        OutlinedButton(onClick = onVoteUp) {
-            Text(text = "顶 ${topic.votes}", fontSize = 13.sp)
-        }
-        OutlinedButton(onClick = onVoteDown) {
-            Text(text = "踩", fontSize = 13.sp)
+    var value by remember { mutableStateOf(TextFieldValue()) }
+    val context = LocalContext.current
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            modifier =
+                Modifier.fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.4f))
+                    .clickable(onClick = onDismiss)
+        )
+        Column(
+            modifier =
+                Modifier.align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                    .padding(16.dp),
+        ) {
+            OutlinedTextField(
+                value = value,
+                onValueChange = { value = it },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp, max = 200.dp),
+                placeholder = {
+                    Text(
+                        text = "发送你的评论",
+                        fontSize = 15.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                enabled = !replying,
+                shape = RoundedCornerShape(8.dp),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PrimaryPillButton(
+                    text = "+ Base64",
+                    onClick = {
+                        val selection = value.selection
+                        val start = min(selection.start, selection.end)
+                        val end = max(selection.start, selection.end)
+                        if (start == end) {
+                            Toast.makeText(context, "请选择文字后再点击", Toast.LENGTH_SHORT).show()
+                        } else {
+                            val encoded =
+                                Base64.getEncoder()
+                                    .encodeToString(value.text.substring(start, end).toByteArray())
+                            value =
+                                TextFieldValue(
+                                    text =
+                                        value.text.substring(0, start) +
+                                            encoded +
+                                            value.text.substring(end)
+                                )
+                        }
+                    },
+                )
+                Spacer(Modifier.width(8.dp))
+                ImageUploadButton(
+                    onUploaded = { url ->
+                        value =
+                            TextFieldValue(
+                                text = if (value.text.isBlank()) url else value.text + "\n" + url
+                            )
+                    },
+                    onError = { message ->
+                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                    },
+                )
+                Spacer(Modifier.weight(1f))
+                PrimaryPillButton(
+                    text = if (replying) "发送中" else "发送",
+                    enabled = !replying && value.text.isNotBlank(),
+                    onClick = {
+                        onSend(value.text.trim())
+                        value = TextFieldValue()
+                    },
+                )
+            }
         }
     }
 }
@@ -402,7 +672,6 @@ private fun ReplyItem(
             }
 
             if (depth > 0) {
-                // 已嵌套在父楼层下：引用简化为一行「回复 @xxx」
                 reply.references.firstOrNull()?.let { reference ->
                     Text(
                         text =
@@ -473,96 +742,41 @@ private fun ReferenceQuote(
     modifier: Modifier = Modifier,
     depth: Int,
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        shape = RoundedCornerShape(6.dp),
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(6.dp))
+                .padding(8.dp)
     ) {
-        Column(Modifier.padding(8.dp)) {
+        Text(
+            text =
+                buildString {
+                    append("@${quote.username}")
+                    quote.no?.let { append(" #$it") }
+                },
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Medium,
+        )
+        val text = quote.text
+        if (!text.isNullOrBlank()) {
             Text(
-                text =
-                    buildString {
-                        append("@${quote.username}")
-                        quote.no?.let { append(" #$it") }
-                    },
+                text = text,
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
             )
-            val text = quote.text
-            if (!text.isNullOrBlank()) {
-                Text(
-                    text = text,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-            if (depth < 2) {
-                quote.earlier.forEach { earlier ->
-                    ReferenceQuote(
-                        quote = earlier,
-                        modifier = Modifier.padding(top = 4.dp),
-                        depth = depth + 1,
-                    )
-                }
-            }
         }
-    }
-}
-
-@Composable
-private fun ReplyBox(
-    replying: Boolean,
-    onSend: (String) -> Unit,
-) {
-    var content by remember { mutableStateOf("") }
-    var uploadError by remember { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxWidth()) {
-        HorizontalDivider()
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            ImageUploadButton(
-                onUploaded = { link ->
-                    uploadError = null
-                    content = content + " ![img](" + link + ") "
-                },
-                onError = { uploadError = it },
-            )
-            uploadError?.let {
-                Text(
-                    text = it,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.weight(1f),
+        if (depth < 2) {
+            quote.earlier.forEach { earlier ->
+                ReferenceQuote(
+                    quote = earlier,
+                    modifier = Modifier.padding(top = 4.dp),
+                    depth = depth + 1,
                 )
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            OutlinedTextField(
-                value = content,
-                onValueChange = { content = it },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp, max = 140.dp),
-                placeholder = { Text("写下你的回复...") },
-                enabled = !replying,
-            )
-            Button(
-                onClick = {
-                    onSend(content)
-                    content = ""
-                },
-                enabled = !replying && content.isNotBlank(),
-            ) {
-                Text(if (replying) "发送中..." else "回复")
             }
         }
     }

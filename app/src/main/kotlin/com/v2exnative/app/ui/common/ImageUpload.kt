@@ -3,8 +3,17 @@ package com.v2exnative.app.ui.common
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -12,16 +21,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.v2exnative.core.data.V2ex
 import kotlinx.coroutines.launch
 
 /**
- * 「上传图片」按钮（对应 V2Next 脚本发帖/回复的传图功能）：
+ * 「图片」上传主色圆钮（对应 V2Fun 的 UploadImageButton）：
  * 系统图片选择器 → 读字节 → 上传 Imgur → 回调返回图片直链。
- * 上传期间按钮禁用并显示状态，失败回调错误文案。
+ * 上传期间禁用并显示状态，失败回调错误文案。
  */
 @Composable
 fun ImageUploadButton(
@@ -50,21 +62,29 @@ fun ImageUploadButton(
             }
         }
 
-    OutlinedButton(
-        onClick = {
-            launcher.launch(
-                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-            )
-        },
-        enabled = !uploading,
-        modifier = modifier,
+    Row(
+        modifier =
+            modifier.clip(RoundedCornerShape(18.dp))
+                .background(MaterialTheme.colorScheme.primary)
+                .clickable(enabled = !uploading) {
+                    launcher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                }
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        Icon(
+            Icons.Default.Image,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier.size(16.dp),
+        )
         Text(
-            text = if (uploading) "上传中..." else "上传图片",
+            text = if (uploading) "上传中..." else "图片",
             fontSize = 13.sp,
-            color =
-                if (uploading) MaterialTheme.colorScheme.onSurfaceVariant
-                else MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.onPrimary,
         )
     }
 }

@@ -1,29 +1,34 @@
 package com.v2exnative.app.ui.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Create
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
@@ -36,15 +41,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import coil.compose.AsyncImage
 import com.v2exnative.app.ui.common.ErrorState
 import com.v2exnative.app.ui.common.FullScreenLoading
 import com.v2exnative.app.ui.common.TopicItem
+import com.v2exnative.app.ui.common.XnaItem
+import com.v2exnative.app.ui.common.handleInternalLink
+import com.v2exnative.app.switchTab
 import com.v2exnative.core.data.TopicFilter
 
+/** 首页：搜索行 + 板块 Tab 行 + 帖子列表（对齐 V2Fun 截图） */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -53,11 +67,13 @@ fun HomeScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val loggedIn by viewModel.loggedIn.collectAsState()
+    val profile by viewModel.profile.collectAsState()
     val blockRules by viewModel.blockRules.collectAsState()
     val currentState = uiState.currentTabState
     val listState = rememberLazyListState()
     val pullRefreshState = rememberPullToRefreshState()
     var blockedExpanded by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     // 屏蔽规则过滤（对应 V2Fun 的 splitTopicsByBlockRules）
     val (visibleTopics, blockedTopics) =
@@ -65,11 +81,12 @@ fun HomeScreen(
             TopicFilter.split(currentState.topics, blockRules)
         }
 
-    // 滚动接近底部时自动加载下一页（仅「最近」Tab 有分页）
+    // 滚动接近底部时自动加载下一页（分页板块）
     LaunchedEffect(listState) {
         snapshotFlow {
             val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-            val total = viewModel.uiState.value.currentTabState.topics.size
+            val total = viewModel.uiState.value.currentTabState.topics.size +
+                viewModel.uiState.value.currentTabState.xnas.size
             lastVisible to total
         }
             .collect { (lastVisible, total) ->
@@ -79,113 +96,92 @@ fun HomeScreen(
             }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("V2EX") },
-                actions = {
-                    IconButton(onClick = { navController.navigate("search") }) {
-                        Icon(Icons.Default.Search, contentDescription = "搜索")
-                    }
-                    if (loggedIn) {
-                        IconButton(onClick = { navController.navigate("write") }) {
-                            Icon(Icons.Default.Create, contentDescription = "发帖")
-                        }
-                    }
-                    IconButton(onClick = { viewModel.refresh() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "刷新")
-                    }
-                },
-            )
-        },
-    ) { padding ->
+    Column(Modifier.fillMaxSize()) {
+        SearchRow(navController, loggedIn, profile)
+        TabRow(uiState, viewModel::selectTab, onMenu = { navController.navigate("sortTabs") })
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+
         PullToRefreshBox(
             isRefreshing = currentState.refreshing,
             onRefresh = viewModel::refresh,
             state = pullRefreshState,
-            modifier = Modifier.fillMaxSize().padding(padding),
+            modifier = Modifier.fillMaxSize(),
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                ScrollableTabRow(
-                    selectedTabIndex = uiState.selectedTab,
-                    edgePadding = 12.dp,
-                ) {
-                    uiState.tabs.forEachIndexed { index, tab ->
-                        Tab(
-                            selected = index == uiState.selectedTab,
-                            onClick = { viewModel.selectTab(index) },
-                        ) {
-                            Text(
-                                text = tab.title,
-                                fontSize = 14.sp,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                            )
-                        }
-                    }
+            when {
+                currentState.error != null &&
+                    currentState.topics.isEmpty() &&
+                    currentState.xnas.isEmpty() -> {
+                    ErrorState(message = currentState.error, onRetry = viewModel::refresh)
                 }
 
-                when {
-                    currentState.error != null && currentState.topics.isEmpty() -> {
-                        ErrorState(message = currentState.error, onRetry = viewModel::refresh)
-                    }
+                currentState.loading &&
+                    currentState.topics.isEmpty() &&
+                    currentState.xnas.isEmpty() -> {
+                    FullScreenLoading()
+                }
 
-                    currentState.loading && currentState.topics.isEmpty() -> {
-                        FullScreenLoading()
-                    }
-
-                    else -> {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            if (blockedTopics.isNotEmpty()) {
-                                item {
-                                    BlockedHeader(
-                                        count = blockedTopics.size,
-                                        expanded = blockedExpanded,
-                                        onToggle = { blockedExpanded = !blockedExpanded },
-                                    )
-                                }
-                                if (blockedExpanded) {
-                                    items(blockedTopics.size) { index ->
-                                        val blocked = blockedTopics[index]
-                                        TopicItem(
-                                            topic = blocked.topic,
-                                            onClick = {
-                                                navController.navigate("topic/${blocked.topic.id}")
-                                            },
-                                            onNodeClick =
-                                                blocked.topic.node?.let {
-                                                    { navController.navigate("node/${it.name}") }
-                                                },
-                                            onMemberClick =
-                                                blocked.topic.member?.username?.let {
-                                                    { navController.navigate("member/$it") }
-                                                },
-                                            dimmed = true,
-                                            subtitle = blocked.reasons.joinToString("、"),
-                                        )
-                                        HorizontalDivider()
-                                    }
-                                }
-                            }
-
-                            items(visibleTopics.size) { index ->
-                                val topic = visibleTopics[index]
-                                TopicItem(
-                                    topic = topic,
-                                    onClick = { navController.navigate("topic/${topic.id}") },
-                                    onNodeClick =
-                                        topic.node?.let {
-                                            { navController.navigate("node/${it.name}") }
-                                        },
-                                    onMemberClick =
-                                        topic.member?.username?.let {
-                                            { navController.navigate("member/$it") }
-                                        },
+                else -> {
+                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                        if (blockedTopics.isNotEmpty()) {
+                            item {
+                                BlockedHeader(
+                                    count = blockedTopics.size,
+                                    expanded = blockedExpanded,
+                                    onToggle = { blockedExpanded = !blockedExpanded },
                                 )
-                                HorizontalDivider()
                             }
+                            if (blockedExpanded) {
+                                items(blockedTopics.size) { index ->
+                                    val blocked = blockedTopics[index]
+                                    TopicItem(
+                                        topic = blocked.topic,
+                                        onClick = {
+                                            navController.navigate("topic/${blocked.topic.id}")
+                                        },
+                                        onNodeClick =
+                                            blocked.topic.node?.let {
+                                                { navController.navigate("node/${it.name}") }
+                                            },
+                                        onMemberClick =
+                                            blocked.topic.member?.username?.let {
+                                                { navController.navigate("member/$it") }
+                                            },
+                                        dimmed = true,
+                                        subtitle = blocked.reasons.joinToString("、"),
+                                    )
+                                    HorizontalDivider()
+                                }
+                            }
+                        }
+
+                        items(visibleTopics.size) { index ->
+                            val topic = visibleTopics[index]
+                            TopicItem(
+                                topic = topic,
+                                onClick = { navController.navigate("topic/${topic.id}") },
+                                onNodeClick =
+                                    topic.node?.let { { navController.navigate("node/${it.name}") } },
+                                onMemberClick =
+                                    topic.member?.username?.let {
+                                        { navController.navigate("member/$it") }
+                                    },
+                            )
+                            HorizontalDivider()
+                        }
+
+                        items(currentState.xnas.size) { index ->
+                            val xna = currentState.xnas[index]
+                            XnaItem(
+                                xna = xna,
+                            onClick = {
+                                handleInternalLink(xna.id, navController, context)
+                            },
+                                onNodeClick =
+                                    xna.node?.let { { navController.navigate("node/${it.name}") } },
+                                onMemberClick =
+                                    xna.member?.username?.let { { navController.navigate("member/$it") } },
+                            )
+                            HorizontalDivider()
                         }
                     }
                 }
@@ -194,21 +190,138 @@ fun HomeScreen(
     }
 }
 
+/** 顶栏搜索行：头像 + 搜索胶囊 + 创作按钮 */
+@Composable
+private fun SearchRow(
+    navController: NavController,
+    loggedIn: Boolean,
+    profile: com.v2exnative.core.model.MemberRef?,
+) {
+    Row(
+        modifier =
+            Modifier.fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier =
+                Modifier.size(32.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable { navController.switchTab("profile") },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (profile != null) {
+                AsyncImage(
+                    model = profile.avatar,
+                    contentDescription = profile.username,
+                    modifier = Modifier.fillMaxSize().clip(CircleShape),
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Row(
+            modifier =
+                Modifier.weight(1f)
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable { navController.navigate("search") }
+                    .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Default.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "搜索V2EX内容",
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        IconButton(
+            onClick = {
+                if (loggedIn) navController.navigate("write") else navController.navigate("login")
+            }
+        ) {
+            Icon(Icons.Default.Edit, contentDescription = "发帖")
+        }
+    }
+}
+
+/** 板块 Tab 行：横向文字 Tab + 选中指示条 + 行尾菜单入口 */
+@Composable
+private fun TabRow(
+    uiState: HomeUiState,
+    onSelect: (String) -> Unit,
+    onMenu: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier.fillMaxWidth()
+                .height(40.dp)
+                .background(MaterialTheme.colorScheme.surface),
+    ) {
+        Row(
+            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            uiState.tabs.forEach { tab ->
+                val active = tab.key == uiState.selectedKey
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier =
+                        Modifier.clickable { onSelect(tab.key) }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = tab.title,
+                        fontSize = 15.sp,
+                        fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+                        color =
+                            if (active) MaterialTheme.colorScheme.onSurface
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Box(
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(
+                                    if (active) MaterialTheme.colorScheme.onSurface else Color.Transparent
+                                )
+                    )
+                }
+            }
+        }
+        IconButton(onClick = onMenu, modifier = Modifier.padding(horizontal = 2.dp)) {
+            Icon(Icons.Default.Menu, contentDescription = "首页板块")
+        }
+    }
+}
+
 @Composable
 private fun BlockedHeader(count: Int, expanded: Boolean, onToggle: () -> Unit) {
     Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .clickable(onClick = onToggle)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier =
+            Modifier.fillMaxWidth()
+                .clickable(onClick = onToggle)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
             text = if (expanded) "收起被屏蔽的 $count 条帖子" else "已按屏蔽规则隐藏 $count 条帖子",
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.width(4.dp))
         Text(
             text = if (expanded) "▼" else "▶",
             fontSize = 10.sp,

@@ -29,6 +29,8 @@ object V2ex {
         private set
     lateinit var blockStore: BlockStore
         private set
+    lateinit var homeTabsStore: HomeTabsStore
+        private set
     lateinit var authRepository: AuthRepository
         private set
     lateinit var topicRepository: TopicRepository
@@ -52,6 +54,7 @@ object V2ex {
             proxyStore = ProxyStore(appContext)
             domainStore = DomainStore(appContext)
             blockStore = BlockStore(appContext)
+            homeTabsStore = HomeTabsStore(appContext)
             client = V2exClient(appContext, proxyStore, domainStore)
             authRepository = AuthRepository(client)
             topicRepository = TopicRepository(client)

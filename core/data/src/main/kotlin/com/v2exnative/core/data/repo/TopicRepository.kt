@@ -2,6 +2,7 @@ package com.v2exnative.core.data.repo
 
 import com.v2exnative.core.data.net.V2exBizError
 import com.v2exnative.core.data.net.V2exClient
+import com.v2exnative.core.data.parse.XnaParser
 import com.v2exnative.core.data.parse.TopicParser
 import com.v2exnative.core.model.PageData
 import com.v2exnative.core.model.Topic
@@ -31,6 +32,16 @@ class TopicRepository(private val client: V2exClient) {
             page = page,
             lastPage = TopicParser.parseLastPage(document),
             list = TopicParser.parseTopicItems(document, "#Main .box .cell.item"),
+        )
+    }
+
+    /** VXNA 活动（/xna），支持分页 */
+    suspend fun xna(page: Int): PageData<com.v2exnative.core.model.Xna> {
+        val document = client.getDocument("/xna", mapOf("p" to page.toString()))
+        return PageData(
+            page = page,
+            lastPage = TopicParser.parseLastPage(document),
+            list = XnaParser.parseItems(document),
         )
     }
 
