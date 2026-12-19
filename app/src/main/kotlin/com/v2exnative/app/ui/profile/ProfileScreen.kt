@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -75,6 +76,7 @@ fun ProfileScreen(
     val profile by viewModel.profile.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
     val checkingIn by viewModel.checkingIn.collectAsState()
+    val checkedIn by viewModel.checkedIn.collectAsState()
     val message by viewModel.message.collectAsState()
     val context = LocalContext.current
 
@@ -82,6 +84,11 @@ fun ProfileScreen(
         val text = message ?: return@LaunchedEffect
         Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
         viewModel.clearMessage()
+    }
+
+    // 登录态探测今日签到状态（已签到则按钮显示「已签到」）
+    LaunchedEffect(profile != null) {
+        if (profile != null) viewModel.probeCheckin()
     }
 
     Scaffold(topBar = { TopAppBar(title = { Text("我的") }) }) { padding ->
@@ -119,6 +126,9 @@ fun ProfileScreen(
                         navController.navigate("member/${currentProfile.username}")
                     },
                     onOpenBalance = { navController.navigate("balance") },
+                    checkingIn = checkingIn,
+                    checkedIn = checkedIn,
+                    onCheckin = viewModel::checkin,
                 )
                 Spacer(Modifier.height(8.dp))
             }
@@ -202,16 +212,6 @@ fun ProfileScreen(
 
                 Spacer(Modifier.height(16.dp))
 
-                Button(
-                    onClick = viewModel::checkin,
-                    enabled = !checkingIn,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(if (checkingIn) "签到中..." else "每日签到")
-                }
-
-                Spacer(Modifier.height(8.dp))
-
                 OutlinedButton(
                     onClick = viewModel::signout,
                     modifier = Modifier.fillMaxWidth(),
@@ -232,7 +232,14 @@ fun ProfileScreen(
 
 /** 用户信息卡：头像 + 用户名/格言 + 「个人主页 ›」链接 + 余额 */
 @Composable
-private fun ProfileCard(profile: Profile, onOpenMember: () -> Unit, onOpenBalance: () -> Unit) {
+private fun ProfileCard(
+    profile: Profile,
+    onOpenMember: () -> Unit,
+    onOpenBalance: () -> Unit,
+    checkingIn: Boolean,
+    checkedIn: Boolean,
+    onCheckin: () -> Unit,
+) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -242,7 +249,7 @@ private fun ProfileCard(profile: Profile, onOpenMember: () -> Unit, onOpenBalanc
                     modifier = Modifier.size(40.dp).clip(CircleShape),
                 )
                 Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
+                Column {
                     Text(
                         text = profile.username,
                         fontSize = 21.sp,
@@ -260,6 +267,25 @@ private fun ProfileCard(profile: Profile, onOpenMember: () -> Unit, onOpenBalanc
                         )
                     }
                 }
+                Spacer(Modifier.width(10.dp))
+                // 签到小按钮紧跟头像/名字；今日已签到显示「已签到」并禁用
+                Button(
+                    onClick = onCheckin,
+                    enabled = !checkingIn && !checkedIn,
+                    contentPadding = PaddingValues(horizontal = 10.dp),
+                    modifier = Modifier.height(28.dp),
+                ) {
+                    Text(
+                        text =
+                            when {
+                                checkingIn -> "签到中..."
+                                checkedIn -> "已签到"
+                                else -> "签到"
+                            },
+                        fontSize = 12.sp,
+                    )
+                }
+                Spacer(Modifier.weight(1f))
                 Row(
                     modifier = Modifier.clickable(onClick = onOpenMember),
                     verticalAlignment = Alignment.CenterVertically,

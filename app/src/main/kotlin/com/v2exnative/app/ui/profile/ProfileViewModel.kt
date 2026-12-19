@@ -34,6 +34,17 @@ class ProfileViewModel(private val settingsRepository: SettingsRepository) : Vie
     private val _checkingIn = MutableStateFlow(false)
     val checkingIn: StateFlow<Boolean> = _checkingIn.asStateFlow()
 
+    /** 今天是否已签到（登录态探测 /mission/daily；无领取按钮即已签到） */
+    private val _checkedIn = MutableStateFlow(false)
+    val checkedIn: StateFlow<Boolean> = _checkedIn.asStateFlow()
+
+    fun probeCheckin() {
+        viewModelScope.launch {
+            _checkedIn.value =
+                runCatching { V2ex.authRepository.isCheckedInToday() }.getOrDefault(false)
+        }
+    }
+
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
@@ -47,6 +58,7 @@ class ProfileViewModel(private val settingsRepository: SettingsRepository) : Vie
             _checkingIn.value = true
             try {
                 val amount = V2ex.authRepository.dailyCheckin()
+                _checkedIn.value = true
                 _message.value =
                     if (amount > 0) "签到成功，已领取 $amount 铜币" else "今天已经签到过了"
             } catch (error: Exception) {

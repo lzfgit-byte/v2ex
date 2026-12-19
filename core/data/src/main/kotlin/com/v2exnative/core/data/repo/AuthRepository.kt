@@ -112,6 +112,10 @@ class AuthRepository(private val client: V2exClient) {
         client.profileStore.reset()
     }
 
+    /** 今天是否已签到：/mission/daily 无「领取」按钮即已签到（仅登录态有意义） */
+    suspend fun isCheckedInToday(): Boolean =
+        client.getDocument("/mission/daily").selectFirst("input[value^=\"领取\"]") == null
+
     /** 每日签到：返回领取的铜币数；0 表示今天已签到 */
     suspend fun dailyCheckin(): Int {
         val document = client.getDocument("/mission/daily")
