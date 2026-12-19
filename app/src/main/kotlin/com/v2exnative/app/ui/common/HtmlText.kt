@@ -104,20 +104,22 @@ fun HtmlText(
     val context = LocalContext.current
     val imageGetter = remember(context) { WebImageGetter(context) }
     var imageVersion by remember(html) { mutableStateOf(0) }
+    // 经典表情文本码替换为 img（站点 HTML 只输出文本码，渲染层补图）
+    val renderedHtml = remember(html) { renderEmoticons(html) }
     // 点击图片全屏放大（对应 V2Fun 的全局看图器）：图组限当前 HTML 块内的图片
     var viewer by remember { mutableStateOf<ImageViewState?>(null) }
 
     val shown =
-        remember(html, imageVersion) {
+        remember(renderedHtml, imageVersion) {
             runCatching {
                     HtmlRenderer.render(
                         context,
-                        html,
+                        renderedHtml,
                         linkColor.toAndroidColor(),
                         onInternalLinkClick,
                         onImageClick = { url ->
                             val resolved = imageGetter.resolveSource(url)
-                            val urls = imageGetter.extractUrls(html).map(imageGetter::resolveSource)
+                            val urls = imageGetter.extractUrls(renderedHtml).map(imageGetter::resolveSource)
                             viewer = ImageViewState(urls, urls.indexOf(resolved).coerceAtLeast(0))
                         },
                         imageGetter,
@@ -126,8 +128,8 @@ fun HtmlText(
                 .getOrNull()
         }
 
-    LaunchedEffect(html) {
-        val urls = imageGetter.extractUrls(html)
+    LaunchedEffect(renderedHtml) {
+        val urls = imageGetter.extractUrls(renderedHtml)
         // 逐张预取：每成功一张 bump 一次版本重渲染，先好的先显示；
         // 已在全局缓存的直接跳过（滚回/重进帖子不重复下载）
         urls.forEach { url ->

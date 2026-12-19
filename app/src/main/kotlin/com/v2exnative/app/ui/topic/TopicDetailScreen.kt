@@ -1,9 +1,21 @@
 package com.v2exnative.app.ui.topic
 
+import android.content.Context
 import android.content.Intent
+import android.text.Editable
+import android.text.InputType
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.TextWatcher
+import android.text.style.ImageSpan
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,7 +57,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -65,11 +76,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
@@ -78,11 +88,14 @@ import com.v2exnative.app.ui.common.ErrorState
 import com.v2exnative.app.ui.common.EmojiPickerPanel
 import com.v2exnative.app.ui.common.FullScreenLoading
 import com.v2exnative.app.ui.common.SmileyIcon
+import com.v2exnative.app.ui.common.SharedImageCache
+import com.v2exnative.app.ui.common.WebImageGetter
 import com.v2exnative.app.ui.common.HtmlText
 import com.v2exnative.app.ui.common.ImageUploadButton
 import com.v2exnative.app.ui.common.NodeTagChip
 import com.v2exnative.app.ui.common.PrimaryPillButton
 import com.v2exnative.app.ui.common.UserTagChips
+import com.v2exnative.app.ui.common.classicEmoticons
 import com.v2exnative.app.ui.common.handleInternalLink
 import com.v2exnative.app.ui.common.vmFactory
 import com.v2exnative.core.data.V2ex
@@ -91,7 +104,9 @@ import com.v2exnative.core.model.ReplyQuote
 import com.v2exnative.core.model.Supplement
 import com.v2exnative.core.model.Topic
 import java.util.Base64
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
 
@@ -640,7 +655,7 @@ private fun CountBadge(count: Int, content: @Composable () -> Unit) {
     }
 }
 
-/** 评论输入面板：遮罩 + 贴底圆角面板（输入 + Base64/图片/发送） */
+/** 评论输入面板：遮罩 + 贴底圆角面板（富编辑：经典表情内联图标） */
 @Composable
 private fun ReplyComposerOverlay(
     replying: Boolean,
@@ -649,11 +664,81 @@ private fun ReplyComposerOverlay(
     append: Boolean = false,
     prefixText: String = "",
 ) {
-    // 预填引用（@用户 #楼层）：前缀变化重置输入态
-    var value by remember(prefixText) { mutableStateOf(TextFieldValue(prefixText)) }
     // 表情面板开关（定义对齐 V2Next 脚本：经典表情码 + Unicode 表情分组）
     var emojiOpen by remember { mutableStateOf(false) }
+    // 是否可发送（富编辑纯文本非空）
+    var canSend by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val fgColor = MaterialTheme.colorScheme.onSurface
+
+    // 富编辑视图：经典表情码在输入框内联显示为图标（ImageSpan）；占位符字符对应
+    // ImageSpan source，纯文本保持码形态供发送/Base64 使用
+    val editText =
+        remember(context) {
+            EditText(context).apply {
+                setBackgroundColor(0)
+                setPadding(0, 0, 0, 0)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                setTextColor(fgColor.toAndroidColor())
+                hint = if (append) "添加附言" else "发送你的评论"
+                gravity = Gravity.TOP or Gravity.START
+                maxLines = 6
+                setHorizontallyScrolling(false)
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                setOnFocusChangeListener { _, hasFocus -> focused = hasFocus }
+                addTextChangedListener(
+                    object : TextWatcher {
+                        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                        override fun afterTextChanged(s: Editable?) {
+                            canSend = plainOf(s).isNotBlank()
+                        }
+                    }
+                )
+            }
+        }
+
+    fun caretAt(): Int =
+        if (editText.selectionEnd >= 0) editText.selectionEnd else editText.length()
+
+    fun insertPlain(text: String) {
+        val at = caretAt()
+        editText.editableText.insert(at, text)
+        editText.setSelection(at + text.length)
+    }
+
+    fun insertEmoticon(code: String, url: String) {
+        scope.launch {
+            val getter = WebImageGetter(context)
+            val loaded = withContext(Dispatchers.IO) { getter.prefetch(url) }
+            val drawable = if (loaded) SharedImageCache.get(url) else null
+            val at = caretAt()
+            if (drawable != null) {
+                val piece = SpannableStringBuilder(EMOTICON_PLACEHOLDER.toString())
+                piece.setSpan(ImageSpan(drawable, code), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                editText.editableText.replace(at, at, piece)
+                editText.setSelection(at + 1)
+            } else {
+                // 图未就绪退回插入文本码
+                editText.editableText.insert(at, code)
+                editText.setSelection(at + code.length)
+            }
+        }
+    }
+
+    // 预填引用（@用户 #楼层）：前缀变化重置输入态
+    LaunchedEffect(prefixText) { editText.setText(prefixText) }
+    // 自动聚焦弹键盘（对齐原 OutlinedTextField 行为）
+    LaunchedEffect(Unit) {
+        editText.requestFocus()
+        editText.post {
+            (context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+                ?.showSoftInput(editText, InputMethodManager.SHOW_FORCED)
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
         Box(
             modifier =
@@ -669,32 +754,28 @@ private fun ReplyComposerOverlay(
                     .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                     .padding(16.dp),
         ) {
-            OutlinedTextField(
-                value = value,
-                onValueChange = { value = it },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp, max = 200.dp),
-                placeholder = {
-                    Text(
-                        text = if (append) "添加附言" else "发送你的评论",
-                        fontSize = 15.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                enabled = !replying,
-                shape = RoundedCornerShape(8.dp),
-            )
+            Box(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .heightIn(min = 96.dp)
+                        .border(
+                            width = if (focused) 2.dp else 1.dp,
+                            color =
+                                if (focused) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                            shape = RoundedCornerShape(8.dp),
+                        )
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                AndroidView(factory = { editText }, modifier = Modifier.fillMaxWidth())
+            }
             if (emojiOpen) {
-                // 表情插入光标处（选区非空时替换选区）
+                // 表情插入光标处（经典码插图标、Unicode 插字符）
                 EmojiPickerPanel(
                     onInsert = { code ->
-                        val sel = value.selection
-                        val start = min(sel.start, sel.end)
-                        val end = max(sel.start, sel.end)
-                        value =
-                            TextFieldValue(
-                                text = value.text.substring(0, start) + code + value.text.substring(end),
-                                selection = TextRange(start + code.length),
-                            )
+                        val classic = classicEmoticons.firstOrNull { it.first == code }
+                        if (classic != null) insertEmoticon(code, classic.second)
+                        else insertPlain(code)
                     },
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(200.dp),
                 )
@@ -706,33 +787,22 @@ private fun ReplyComposerOverlay(
                 PrimaryPillButton(
                     text = "+ Base64",
                     onClick = {
-                        val selection = value.selection
-                        val start = min(selection.start, selection.end)
-                        val end = max(selection.start, selection.end)
+                        val start = min(editText.selectionStart, editText.selectionEnd).coerceAtLeast(0)
+                        val end = max(editText.selectionStart, editText.selectionEnd).coerceAtMost(editText.length())
                         if (start == end) {
                             Toast.makeText(context, "请选择文字后再点击", Toast.LENGTH_SHORT).show()
                         } else {
                             val encoded =
                                 Base64.getEncoder()
-                                    .encodeToString(value.text.substring(start, end).toByteArray())
-                            value =
-                                TextFieldValue(
-                                    text =
-                                        value.text.substring(0, start) +
-                                            encoded +
-                                            value.text.substring(end)
-                                )
+                                    .encodeToString(plainOf(editText.editableText, start, end).toByteArray())
+                            editText.editableText.replace(start, end, encoded)
+                            editText.setSelection(start + encoded.length)
                         }
                     },
                 )
                 Spacer(Modifier.width(8.dp))
                 ImageUploadButton(
-                    onUploaded = { url ->
-                        value =
-                            TextFieldValue(
-                                text = if (value.text.isBlank()) url else value.text + "\n" + url
-                            )
-                    },
+                    onUploaded = { url -> insertPlain(url) },
                     onError = { message ->
                         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                     },
@@ -746,14 +816,54 @@ private fun ReplyComposerOverlay(
                 // 不立即清空输入：发送成功后面板随 onSend 成功收起（输入态重置）；
                 // 失败时保留内容便于修改重发
                 PrimaryPillButton(
-                    text = if (replying) "发送中" else "发送",
-                    enabled = !replying && value.text.isNotBlank(),
-                    onClick = { onSend(value.text.trim()) },
+                    text = if (replying) "Sending" else "Send",
+                    enabled = !replying && canSend,
+                    onClick = { onSend(plainOf(editText.editableText).trim()) },
                 )
             }
         }
     }
 }
+
+/** 富编辑纯文本：占位符字符换回对应 ImageSpan 的码（发送形态） */
+private fun plainOf(edit: Editable?): String {
+    if (edit == null) return ""
+    val sb = StringBuilder()
+    for (i in 0 until edit.length) {
+        val c = edit[i]
+        if (c == EMOTICON_PLACEHOLDER) {
+            sb.append(edit.getSpans(i, i + 1, ImageSpan::class.java).firstOrNull()?.source ?: "")
+        } else {
+            sb.append(c)
+        }
+    }
+    return sb.toString()
+}
+
+/** 选区纯文本（Base64 语义）：占位符字符同样换回码 */
+private fun plainOf(edit: Editable, start: Int, end: Int): String {
+    val sb = StringBuilder()
+    for (i in start until end) {
+        val c = edit[i]
+        if (c == EMOTICON_PLACEHOLDER) {
+            sb.append(edit.getSpans(i, i + 1, ImageSpan::class.java).firstOrNull()?.source ?: "")
+        } else {
+            sb.append(c)
+        }
+    }
+    return sb.toString()
+}
+
+/** 富编辑占位符字符：一个字符对应一个经典表情 ImageSpan（发送时纯文本保持码形态） */
+private const val EMOTICON_PLACEHOLDER = '\uFFFC'
+
+/** Compose 颜色转 Android color int（避免依赖 toColorInt 扩展） */
+private fun Color.toAndroidColor(): Int =
+    android.graphics.Color.rgb(
+        (red * 255f).toInt().coerceIn(0, 255),
+        (green * 255f).toInt().coerceIn(0, 255),
+        (blue * 255f).toInt().coerceIn(0, 255),
+    )
 
 @Composable
 private fun ReplyItem(

@@ -9,10 +9,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.Canvas
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -27,32 +31,43 @@ import coil.compose.AsyncImage
 /**
  * 表情面板：分类网格（经典表情图 + Unicode 表情分组），点按插入光标处。
  * 表情定义对齐 V2Next 脚本（classicsEmoticons / emojiEmoticons）：
- * 经典表情插入文本码（[狗头] 等，站点渲染为图）；Unicode 表情直接插入字符。
+ * 经典表情插入文本码（[狗头] 等）；Unicode 表情直接插入字符。
+ * 经典表情图为高分辨率版（64px，内联展示约 24dp 清晰）；站点正文/回复 HTML 只输出
+ * 文本码，渲染层用 [renderEmoticons] 把码替换为 img 标签补图。
  */
 val classicEmoticons =
     listOf(
-        "[狗头]" to "https://i.imgur.com/io2SM1h.png",
-        "[doge]" to "https://i.imgur.com/duWRpIu.png",
-        "[受虐滑稽]" to "https://i.imgur.com/Iy0taMy.png",
-        "[马]" to "https://i.imgur.com/8EKZv7I.png",
-        "[二哈]" to "https://i.imgur.com/XKj1Tkx.png",
-        "[舔屏]" to "https://i.imgur.com/Cvl7dyN.png",
-        "[辣眼睛]" to "https://i.imgur.com/cPNPYD5.png",
-        "[吃瓜]" to "https://i.imgur.com/ee8Lq7H.png",
-        "[不高兴]" to "https://i.imgur.com/huX6coX.png",
-        "[真棒]" to "https://i.imgur.com/xr1UOz1.png",
-        "[鄙视]" to "https://i.imgur.com/u6jlqVq.png",
-        "[疑问]" to "https://i.imgur.com/F29pmQ6.png",
-        "[吐舌]" to "https://i.imgur.com/InmIzl9.png",
-        "[笑眼]" to "https://i.imgur.com/ZveiiGy.png",
-        "[大哭]" to "https://i.imgur.com/hu4oR6C.png",
-        "[喷]" to "https://i.imgur.com/bkw3VRr.png",
-        "[苦笑]" to "https://i.imgur.com/VUWFktU.png",
-        "[喝酒]" to "https://i.imgur.com/2ZZSapE.png",
-        "[捂脸]" to "https://i.imgur.com/krir4IG.png",
-        "[阴险]" to "https://i.imgur.com/MA8YqTP.png",
-        "[怒]" to "https://i.imgur.com/n4kWfGB.png",
+        "[狗头]" to "https://i.imgur.com/0icl60r.png",
+        "[doge]" to "https://i.imgur.com/HyphI6d.png",
+        "[受虐滑稽]" to "https://i.imgur.com/PS1pxd9.png",
+        "[马]" to "https://i.imgur.com/ANFUX52.png",
+        "[二哈]" to "https://i.imgur.com/dOeP4XD.png",
+        "[舔屏]" to "https://i.imgur.com/LmETy9N.png",
+        "[辣眼睛]" to "https://i.imgur.com/3fSUmi8.png",
+        "[吃瓜]" to "https://i.imgur.com/0L26og9.png",
+        "[不高兴]" to "https://i.imgur.com/N7JEuvc.png",
+        "[真棒]" to "https://i.imgur.com/w8YEw9Q.png",
+        "[鄙视]" to "https://i.imgur.com/8JFNANq.png",
+        "[疑问]" to "https://i.imgur.com/EbbTQAR.png",
+        "[吐舌]" to "https://i.imgur.com/Ovj56Cd.png",
+        "[笑眼]" to "https://i.imgur.com/PI1CfEr.png",
+        "[大哭]" to "https://i.imgur.com/b4X9XLE.png",
+        "[喷]" to "https://i.imgur.com/wnZL13L.png",
+        "[苦笑]" to "https://i.imgur.com/NAfspZ1.png",
+        "[喝酒]" to "https://i.imgur.com/rVbSVak.png",
+        "[捂脸]" to "https://i.imgur.com/qqBqgVm.png",
+        "[阴险]" to "https://i.imgur.com/e94jbaT.png",
+        "[怒]" to "https://i.imgur.com/iMXxNxh.png",
     )
+
+/** HTML 中经典表情文本码替换为 img 标签（正文/回复渲染补图） */
+fun renderEmoticons(html: String): String {
+    var out = html
+    classicEmoticons.forEach { (name, url) ->
+        out = out.replace(name, "<img src=\"$url\" alt=\"$name\"/>")
+    }
+    return out
+}
 
 val emojiGroups =
     listOf(
@@ -93,7 +108,7 @@ fun SmileyIcon(modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorS
     }
 }
 
-/** 表情面板：纵向滚动分类网格；调用方约束高度（verticalScroll 需有界） */
+/** 表情面板：纵向滚动分类网格（按面板宽度算列数逐行铺满）；调用方约束高度 */
 @Composable
 fun EmojiPickerPanel(onInsert: (String) -> Unit, modifier: Modifier = Modifier) {
     Column(
@@ -101,32 +116,43 @@ fun EmojiPickerPanel(onInsert: (String) -> Unit, modifier: Modifier = Modifier) 
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         SectionTitle("经典")
-        classicEmoticons.chunked(7).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { (name, url) ->
-                    AsyncImage(
-                        model = url,
-                        contentDescription = name,
-                        modifier =
-                            Modifier.size(30.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .clickable { onInsert(name) },
-                    )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // 单元格 30dp + 间距 10dp = 40dp：按可用宽度算每行列数，网格铺满不挤左侧
+            val cols = (maxWidth / 40.dp).toInt().coerceAtLeast(1)
+            classicEmoticons.chunked(cols).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { (name, url) ->
+                        AsyncImage(
+                            model = url,
+                            contentDescription = name,
+                            modifier =
+                                Modifier.size(30.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .clickable { onInsert(name) },
+                        )
+                    }
                 }
             }
         }
         emojiGroups.forEach { (title, emojis) ->
             SectionTitle(title)
-            emojis.chunked(7).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { emoji ->
-                        Text(
-                            text = emoji,
-                            fontSize = 24.sp,
-                            modifier =
-                                Modifier.padding(4.dp)
-                                    .clickable { onInsert(emoji) },
-                        )
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                // 表情单元格固定 40dp 宽（24sp 字符居中）：按宽度算列数铺满
+                val cols = (maxWidth / 40.dp).toInt().coerceAtLeast(1)
+                emojis.chunked(cols).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { emoji ->
+                            Box(
+                                modifier = Modifier.size(40.dp, 36.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = emoji,
+                                    fontSize = 24.sp,
+                                    modifier = Modifier.clickable { onInsert(emoji) },
+                                )
+                            }
+                        }
                     }
                 }
             }
