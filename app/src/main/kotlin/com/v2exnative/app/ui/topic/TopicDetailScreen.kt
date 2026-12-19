@@ -478,12 +478,11 @@ private fun TopicActionBar(
                 )
             }
             CountBadge(count = topic.thanks) {
+                // 感谢：未感谢红边框空心、已感谢红色实心（对齐站点感谢心形）
                 Icon(
                     if (topic.thanked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                     contentDescription = "感谢",
-                    tint =
-                        if (topic.thanked) LocalV2exColors.current.heart
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = LocalV2exColors.current.heart,
                     modifier = Modifier.clickable(onClick = onThank).size(24.dp),
                 )
             }
