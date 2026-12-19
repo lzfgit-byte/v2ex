@@ -719,17 +719,26 @@ private fun ReplyItem(
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(
-                    text =
-                        if (reply.thanked) "已感谢"
-                        else if (reply.thanks > 0) "感谢 (${reply.thanks})"
-                        else "感谢",
-                    fontSize = 12.sp,
-                    color =
-                        if (reply.thanked) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable { onThank() },
-                )
+                // 回复感谢与底栏一致：未感谢红边框空心、已感谢红色实心，计数在右侧
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.clickable(onClick = onThank),
+                ) {
+                    Icon(
+                        if (reply.thanked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = "感谢",
+                        tint = LocalV2exColors.current.heart,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    if (reply.thanks > 0) {
+                        Text(
+                            text = "${reply.thanks}",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
     }
