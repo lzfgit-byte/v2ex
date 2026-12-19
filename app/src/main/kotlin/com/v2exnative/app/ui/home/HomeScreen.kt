@@ -1,5 +1,6 @@
 package com.v2exnative.app.ui.home
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -15,7 +16,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,11 +27,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -57,8 +61,10 @@ import com.v2exnative.app.ui.common.XnaItem
 import com.v2exnative.app.ui.common.handleInternalLink
 import com.v2exnative.app.switchTab
 import com.v2exnative.core.data.TopicFilter
+import com.v2exnative.core.model.HomeTabConfig
+import kotlinx.coroutines.flow.drop
 
-/** 首页：搜索行 + 板块 Tab 行 + 帖子列表（对齐 V2Fun 截图） */
+/** 首页：搜索行 + 板块 Tab 行 + 左右滑切换的板块页（对齐 V2Fun 截图） */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -70,30 +76,27 @@ fun HomeScreen(
     val profile by viewModel.profile.collectAsState()
     val blockRules by viewModel.blockRules.collectAsState()
     val currentState = uiState.currentTabState
-    val listState = rememberLazyListState()
-    val pullRefreshState = rememberPullToRefreshState()
-    var blockedExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
-    // 屏蔽规则过滤（对应 V2Fun 的 splitTopicsByBlockRules）
-    val (visibleTopics, blockedTopics) =
-        remember(currentState.topics, blockRules) {
-            TopicFilter.split(currentState.topics, blockRules)
-        }
+    val selectedIndex =
+        uiState.tabs.indexOfFirst { it.key == uiState.selectedKey }.coerceAtLeast(0)
+    val pagerState =
+        rememberPagerState(initialPage = selectedIndex, pageCount = { uiState.tabs.size.coerceAtLeast(1) })
 
-    // 滚动接近底部时自动加载下一页（分页板块）
-    LaunchedEffect(listState) {
-        snapshotFlow {
-            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-            val total = viewModel.uiState.value.currentTabState.topics.size +
-                viewModel.uiState.value.currentTabState.xnas.size
-            lastVisible to total
-        }
-            .collect { (lastVisible, total) ->
-                if (total > 0 && lastVisible >= total - 3) {
-                    viewModel.loadMore()
-                }
+    // 滑动翻页 → 同步选中板块（持久化、Tab 行高亮）；
+    // drop(1) 跳过启动初值，避免覆盖恢复的选中板块
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }
+            .drop(1)
+            .collect { page ->
+                val tab = uiState.tabs.getOrNull(page) ?: return@collect
+                if (tab.key != viewModel.uiState.value.selectedKey) viewModel.selectTab(tab.key)
             }
+    }
+    // 外部切换选中板块（板块编辑页点击 chip）→ 同步翻页
+    LaunchedEffect(uiState.selectedKey) {
+        val index = uiState.tabs.indexOfFirst { it.key == uiState.selectedKey }
+        if (index >= 0 && index != pagerState.currentPage) pagerState.scrollToPage(index)
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -104,86 +107,123 @@ fun HomeScreen(
         PullToRefreshBox(
             isRefreshing = currentState.refreshing,
             onRefresh = viewModel::refresh,
-            state = pullRefreshState,
+            state = rememberPullToRefreshState(),
             modifier = Modifier.fillMaxSize(),
         ) {
-            when {
-                currentState.error != null &&
-                    currentState.topics.isEmpty() &&
-                    currentState.xnas.isEmpty() -> {
-                    ErrorState(message = currentState.error, onRetry = viewModel::refresh)
+            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+                val tab = uiState.tabs.getOrNull(page) ?: return@HorizontalPager
+                val state = uiState.tabStates[tab.key] ?: TabState()
+                TabPage(
+                    tab = tab,
+                    state = state,
+                    viewModel = viewModel,
+                    navController = navController,
+                    context = context,
+                    blockRules = blockRules,
+                )
+            }
+        }
+    }
+}
+
+/** 单个板块页：屏蔽过滤 + 列表 + 滚动续载 */
+@Composable
+private fun TabPage(
+    tab: HomeTabConfig,
+    state: TabState,
+    viewModel: HomeViewModel,
+    navController: NavController,
+    context: Context,
+    blockRules: com.v2exnative.core.data.BlockRules,
+) {
+    val listState = remember(tab.key) { LazyListState() }
+    var blockedExpanded by remember(tab.key) { mutableStateOf(false) }
+
+    val (visibleTopics, blockedTopics) =
+        remember(state.topics, blockRules) {
+            TopicFilter.split(state.topics, blockRules)
+        }
+
+    // 滚动接近底部自动加载下一页（分页板块）
+    LaunchedEffect(listState, tab.key) {
+        snapshotFlow {
+            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            val total =
+                viewModel.uiState.value.tabStates[tab.key]?.let { s -> s.topics.size + s.xnas.size }
+                    ?: 0
+            lastVisible to total
+        }
+            .collect { (lastVisible, total) ->
+                if (total > 0 && lastVisible >= total - 3) {
+                    viewModel.loadMore(tab.key)
                 }
+            }
+    }
 
-                currentState.loading &&
-                    currentState.topics.isEmpty() &&
-                    currentState.xnas.isEmpty() -> {
-                    FullScreenLoading()
-                }
+    when {
+        state.error != null && state.topics.isEmpty() && state.xnas.isEmpty() -> {
+            ErrorState(message = state.error, onRetry = { viewModel.reload(tab.key) })
+        }
 
-                else -> {
-                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-                        if (blockedTopics.isNotEmpty()) {
-                            item {
-                                BlockedHeader(
-                                    count = blockedTopics.size,
-                                    expanded = blockedExpanded,
-                                    onToggle = { blockedExpanded = !blockedExpanded },
-                                )
-                            }
-                            if (blockedExpanded) {
-                                items(blockedTopics.size) { index ->
-                                    val blocked = blockedTopics[index]
-                                    TopicItem(
-                                        topic = blocked.topic,
-                                        onClick = {
-                                            navController.navigate("topic/${blocked.topic.id}")
-                                        },
-                                        onNodeClick =
-                                            blocked.topic.node?.let {
-                                                { navController.navigate("node/${it.name}") }
-                                            },
-                                        onMemberClick =
-                                            blocked.topic.member?.username?.let {
-                                                { navController.navigate("member/$it") }
-                                            },
-                                        dimmed = true,
-                                        subtitle = blocked.reasons.joinToString("、"),
-                                    )
-                                    HorizontalDivider()
-                                }
-                            }
-                        }
+        state.loading && state.topics.isEmpty() && state.xnas.isEmpty() -> {
+            FullScreenLoading()
+        }
 
-                        items(visibleTopics.size) { index ->
-                            val topic = visibleTopics[index]
+        else -> {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                if (blockedTopics.isNotEmpty()) {
+                    item {
+                        BlockedHeader(
+                            count = blockedTopics.size,
+                            expanded = blockedExpanded,
+                            onToggle = { blockedExpanded = !blockedExpanded },
+                        )
+                    }
+                    if (blockedExpanded) {
+                        items(blockedTopics.size) { index ->
+                            val blocked = blockedTopics[index]
                             TopicItem(
-                                topic = topic,
-                                onClick = { navController.navigate("topic/${topic.id}") },
+                                topic = blocked.topic,
+                                onClick = { navController.navigate("topic/${blocked.topic.id}") },
                                 onNodeClick =
-                                    topic.node?.let { { navController.navigate("node/${it.name}") } },
+                                    blocked.topic.node?.let {
+                                        { navController.navigate("node/${it.name}") }
+                                    },
                                 onMemberClick =
-                                    topic.member?.username?.let {
+                                    blocked.topic.member?.username?.let {
                                         { navController.navigate("member/$it") }
                                     },
-                            )
-                            HorizontalDivider()
-                        }
-
-                        items(currentState.xnas.size) { index ->
-                            val xna = currentState.xnas[index]
-                            XnaItem(
-                                xna = xna,
-                            onClick = {
-                                handleInternalLink(xna.id, navController, context)
-                            },
-                                onNodeClick =
-                                    xna.node?.let { { navController.navigate("node/${it.name}") } },
-                                onMemberClick =
-                                    xna.member?.username?.let { { navController.navigate("member/$it") } },
+                                dimmed = true,
+                                subtitle = blocked.reasons.joinToString("、"),
                             )
                             HorizontalDivider()
                         }
                     }
+                }
+
+                items(visibleTopics.size) { index ->
+                    val topic = visibleTopics[index]
+                    TopicItem(
+                        topic = topic,
+                        onClick = { navController.navigate("topic/${topic.id}") },
+                        onNodeClick =
+                            topic.node?.let { { navController.navigate("node/${it.name}") } },
+                        onMemberClick =
+                            topic.member?.username?.let { { navController.navigate("member/$it") } },
+                    )
+                    HorizontalDivider()
+                }
+
+                items(state.xnas.size) { index ->
+                    val xna = state.xnas[index]
+                    XnaItem(
+                        xna = xna,
+                        onClick = { handleInternalLink(xna.id, navController, context) },
+                        onNodeClick = xna.node?.let { { navController.navigate("node/${it.name}") } },
+                        onMemberClick =
+                            xna.member?.username?.let { { navController.navigate("member/$it") } },
+                    )
+                    HorizontalDivider()
                 }
             }
         }

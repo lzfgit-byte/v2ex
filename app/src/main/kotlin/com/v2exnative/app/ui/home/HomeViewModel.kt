@@ -99,9 +99,17 @@ class HomeViewModel : ViewModel() {
         loadTab(tab, refreshing = true)
     }
 
-    fun loadMore() {
+    /** 指定板块重新加载（错误态重试） */
+    fun reload(key: String) {
+        val tab = _uiState.value.tabs.firstOrNull { it.key == key } ?: return
+        loadTab(tab, refreshing = true)
+    }
+
+    /** 指定板块加载更多（默认当前选中板块；滑动切页时传目标板块 key） */
+    fun loadMore(key: String? = null) {
         val state = _uiState.value
-        val tab = state.selectedTab ?: return
+        val tab =
+            key?.let { k -> state.tabs.firstOrNull { it.key == k } } ?: state.selectedTab ?: return
         if (!tab.type.isPaged) return
         val current = state.tabStates[tab.key] ?: return
         if (current.loading || current.page <= 0 || current.page >= current.lastPage) return
