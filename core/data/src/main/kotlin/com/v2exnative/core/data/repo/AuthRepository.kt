@@ -1,5 +1,6 @@
 package com.v2exnative.core.data.repo
 
+import com.v2exnative.core.data.CheckinStore
 import com.v2exnative.core.data.net.V2exBizError
 import com.v2exnative.core.data.net.V2exClient
 import com.v2exnative.core.data.net.originOf
@@ -14,7 +15,10 @@ import org.jsoup.nodes.Document
  * 因此提交必须发往文档所在主机（baseUri 的 origin），验证码也必须从同一会话拉取，
  * 否则服务器一律判为验证码错误（或 CSRF 过期）。
  */
-class AuthRepository(private val client: V2exClient) {
+class AuthRepository(
+    private val client: V2exClient,
+    private val checkinStore: CheckinStore,
+) {
 
     data class SigninInfo(
         val isLimit: Boolean,
@@ -110,11 +114,18 @@ class AuthRepository(private val client: V2exClient) {
         client.cookieJar.clear()
         client.setSessionOrigin(null)
         client.profileStore.reset()
+        // 签到缓存随会话失效：同日换账号重新登录时重新探测
+        checkinStore.clear()
     }
 
-    /** 今天是否已签到：/mission/daily 无「领取」按钮即已签到（仅登录态有意义） */
-    suspend fun isCheckedInToday(): Boolean =
-        client.getDocument("/mission/daily").selectFirst("input[value^=\"领取\"]") == null
+    /** 今天是否已签到：同日缓存命中直接返回（不探测站点）；探测到已签到即写入缓存 */
+    suspend fun isCheckedInToday(): Boolean {
+        if (checkinStore.isCheckedInToday()) return true
+        val checked =
+            client.getDocument("/mission/daily").selectFirst("input[value^=\"领取\"]") == null
+        if (checked) checkinStore.markCheckedInToday()
+        return checked
+    }
 
     /** 每日签到：返回领取的铜币数；0 表示今天已签到 */
     suspend fun dailyCheckin(): Int {
@@ -123,12 +134,17 @@ class AuthRepository(private val client: V2exClient) {
             document.selectFirst("input[value^=\"领取\"]")
                 ?.attr("onclick")
                 ?.let { Regex("/mission/daily/redeem\\?once=\\d+").find(it)?.value }
-        if (redeemPath == null) return 0
+        if (redeemPath == null) {
+            // 无「领取」按钮：今日已签到，写入当日缓存
+            checkinStore.markCheckedInToday()
+            return 0
+        }
 
         val checkResult = client.getDocument(redeemPath)
         if (checkResult.selectFirst("li.fa.fa-ok-sign") == null) {
             throw V2exBizError("签到失败")
         }
+        checkinStore.markCheckedInToday()
 
         val balance = client.getDocument("/balance")
         // 签到后余额变化，顺带刷新金/银/铜币

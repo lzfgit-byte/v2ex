@@ -83,7 +83,7 @@ object V2ex {
                     navNodesStore,
                     imgurUploadStore,
                 )
-            authRepository = AuthRepository(client)
+            authRepository = AuthRepository(client, CheckinStore(appContext))
             searchRepository = SearchRepository(client)
             nodeRepository = NodeRepository(client)
             topicRepository = TopicRepository(client, nodeRepository)
