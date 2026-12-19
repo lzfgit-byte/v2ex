@@ -32,12 +32,14 @@ import kotlinx.coroutines.launch
 /**
  * 用户名旁的标签（V2Next 约定，数据存站点记事本 "--用户标签--" 条目）：
  * 红色标签 chip 点击删除（带确认），"+ 标签" 弹窗输入新建；写回失败回滚并提示。
- * 仅登录后可见；[showAdd] 为 false 且无标签时不占位（回复行用）。
+ * 仅登录后可见；[showAdd] 为 false 且无标签时不占位（回复行用）；
+ * [canEdit] 为 false 时 chip 纯展示不可点（回复行：增删走用户主页）。
  */
 @Composable
 fun UserTagChips(
     username: String,
     showAdd: Boolean = true,
+    canEdit: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val profile by V2ex.client.profileStore.profile.collectAsState()
@@ -67,7 +69,7 @@ fun UserTagChips(
                         MaterialTheme.colorScheme.error.copy(alpha = 0.08f),
                         RoundedCornerShape(4.dp),
                     )
-                        .clickable { deleting = tag }
+                        .then(if (canEdit) Modifier.clickable { deleting = tag } else Modifier)
                         .padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }
