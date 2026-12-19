@@ -303,9 +303,11 @@ fun TopicDetailScreen(
                         ReplyComposerOverlay(
                             replying = state.replying,
                             onDismiss = { composing = false },
+                            // 发送成功后才收起面板；失败保留面板与输入内容，可修改重发
                             onSend = { content ->
-                                viewModel.reply(content)
-                                composing = false
+                                viewModel.reply(content) { success ->
+                                    if (success) composing = false
+                                }
                             },
                         )
                     }
@@ -639,13 +641,12 @@ private fun ReplyComposerOverlay(
                     },
                 )
                 Spacer(Modifier.weight(1f))
+                // 不立即清空输入：发送成功后面板随 onSend 成功收起（输入态重置）；
+                // 失败时保留内容便于修改重发
                 PrimaryPillButton(
                     text = if (replying) "发送中" else "发送",
                     enabled = !replying && value.text.isNotBlank(),
-                    onClick = {
-                        onSend(value.text.trim())
-                        value = TextFieldValue()
-                    },
+                    onClick = { onSend(value.text.trim()) },
                 )
             }
         }

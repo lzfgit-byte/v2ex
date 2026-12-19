@@ -90,10 +90,12 @@ class TopicDetailViewModel(private val topicId: Long) : ViewModel() {
         }
     }
 
-    fun reply(content: String) {
+    /** 发送回复；onResult（主线程）告知成功/失败，由调用方决定是否收起输入面板 */
+    fun reply(content: String, onResult: (Boolean) -> Unit = {}) {
         val once = V2ex.client.profileStore.profile.value?.once
         if (once == null) {
             _uiState.update { it.copy(actionMessage = "请先登录") }
+            onResult(false)
             return
         }
         if (content.isBlank()) return
@@ -104,10 +106,12 @@ class TopicDetailViewModel(private val topicId: Long) : ViewModel() {
                 V2ex.topicRepository.reply(topicId, content, once)
                 reloadAllReplies()
                 _uiState.update { it.copy(replying = false, actionMessage = "回复成功") }
+                onResult(true)
             } catch (error: Exception) {
                 _uiState.update {
                     it.copy(replying = false, actionMessage = error.message ?: "回复失败")
                 }
+                onResult(false)
             }
         }
     }
