@@ -110,7 +110,12 @@ object TopicParser {
      * 返回的 replies 已完成楼中楼引用解析。
      */
     fun parseTopic(document: Document): Topic {
-        val avatar = document.selectFirst(".header")?.selectFirst(".avatar")
+        // 登录态页面存在多个 .header（管理栏等排在主头部之前）：
+        // 取「含头像的头部」解析作者、取「含 /go/ 链接的头部」解析节点，避免取到无关节制头部
+        val headers = document.select(".header")
+        val avatar =
+            headers.firstOrNull { it.selectFirst(".avatar") != null }?.selectFirst(".avatar")
+                ?: document.selectFirst("#Main img.avatar")
         val opHrefs = document.select(".header .op").map { it.attr("href") }
         val content = document.selectFirst("#Main .topic_content")?.html().orEmpty()
 
@@ -173,8 +178,11 @@ object TopicParser {
             title = document.selectFirst("h1")?.text().orEmpty(),
             content = content,
             parsedContent = ContentParser.parseBase64Text(content),
-            // 面包屑里的节点链接（真实页面结构验证：.header 内第一个 /go/ 链接）
-            node = parseNodeByATag(document.selectFirst(".header a[href^=\"/go/\"]")),
+            // 面包屑里的节点链接（真实页面结构验证：含 /go/ 链接的 .header 内第一个）
+            node =
+                parseNodeByATag(
+                    headers.firstNotNullOfOrNull { it.selectFirst("a[href^=\"/go/\"]") }
+                ),
             member =
                 MemberRef(
                     username = avatar?.attr("alt").orEmpty(),

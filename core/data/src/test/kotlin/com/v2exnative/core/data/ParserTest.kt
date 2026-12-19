@@ -429,6 +429,18 @@ class ParserTest {
         assertEquals(72698L, tagNote!!.id)
     }
 
+    /** 真实样本：登录态帖子页（含管理栏 .header 干扰）作者解析（存在时才运行） */
+    @Test
+    fun `parse topic member on authenticated sample with admin header`() {
+        val sample = File("../../tmp/imgtest/topic_auth.html")
+        Assumptions.assumeTrue(sample.exists(), "没有真实登录态帖子页样本，跳过")
+
+        val topic = TopicParser.parseTopic(Jsoup.parse(sample.readText()))
+
+        assertEquals("asdhak", topic.member?.username)
+        assertEquals("flamewar", topic.node?.name)
+    }
+
     @Test
     fun `parse member page in english`() {
         // 无 Cookie 时站点返回英文版：V2EX member #N / joined on ...
