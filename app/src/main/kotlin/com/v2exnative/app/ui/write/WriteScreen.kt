@@ -20,6 +20,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,6 +71,8 @@ fun WriteScreen(
         viewModel(factory = vmFactory { WriteViewModel(context, topicId, draftId) })
     val state by viewModel.uiState.collectAsState()
     var showNodePicker by remember { mutableStateOf(false) }
+    // 发布主题二次确认：弹窗确认后才真正提交
+    var confirmPublish by remember { mutableStateOf(false) }
     // 正文用 TextFieldValue 承载选区（+ Base64 需要）
     var contentValue by remember { mutableStateOf(TextFieldValue()) }
     var prefilled by remember { mutableStateOf(false) }
@@ -281,7 +285,10 @@ fun WriteScreen(
                     Modifier.fillMaxWidth()
                         .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
                         .background(MaterialTheme.colorScheme.onSurface)
-                        .clickable(enabled = !state.submitting, onClick = viewModel::submit)
+                        .clickable(enabled = !state.submitting) {
+                            // 编辑模式为保存编辑，直接提交；发布主题才二次确认
+                            if (viewModel.editing) viewModel.submit() else confirmPublish = true
+                        }
                         .padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -298,6 +305,36 @@ fun WriteScreen(
                 )
             }
         }
+    }
+
+    // 发布前二次确认：询问是否确认发送
+    if (confirmPublish) {
+        AlertDialog(
+            onDismissRequest = { confirmPublish = false },
+            title = { Text("确认发送") },
+            text = {
+                Text(
+                    text =
+                        if (state.title.isBlank()) "是否确认发送该主题？"
+                        else "是否确认发送主题「${state.title.trim()}」？",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmPublish = false
+                        viewModel.submit()
+                    }
+                ) {
+                    Text("发送")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmPublish = false }) {
+                    Text("取消")
+                }
+            },
+        )
     }
 
     if (showNodePicker) {

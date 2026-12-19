@@ -53,7 +53,44 @@ fun DraftsScreen(navController: NavController) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var confirmDelete by remember { mutableStateOf<Draft?>(null) }
+    // 一键发送二次确认：弹窗确认后才真正发布
+    var confirmSend by remember { mutableStateOf<Draft?>(null) }
     var publishing by remember { mutableStateOf(false) }
+
+    /** 一键发布草稿：成功移除草稿、提示已发布、跳新帖详情 */
+    val publishDraft: (Draft) -> Unit = { draft ->
+        scope.launch {
+            val title = draft.title.trim()
+            val nodeName = draft.nodeName.trim()
+            if (title.isEmpty() || nodeName.isEmpty()) {
+                Toast.makeText(context, "标题或节点缺失，点条目重新编辑", Toast.LENGTH_SHORT)
+                    .show()
+                return@launch
+            }
+            val once = V2ex.client.profileStore.profile.value?.once
+            if (once.isNullOrEmpty()) {
+                Toast.makeText(context, "登录态缺失，请重新登录", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            publishing = true
+            try {
+                val topicId =
+                    V2ex.topicRepository.write(
+                        title = title,
+                        content = draft.content.ifBlank { null },
+                        nodeName = nodeName,
+                        syntax = draft.syntax,
+                        once = once,
+                    )
+                V2ex.draftStore.remove(draft.id)
+                Toast.makeText(context, "已发布", Toast.LENGTH_SHORT).show()
+                navController.navigate("topic/$topicId")
+            } catch (error: Exception) {
+                Toast.makeText(context, error.message ?: "发布失败", Toast.LENGTH_SHORT).show()
+            }
+            publishing = false
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -120,57 +157,7 @@ fun DraftsScreen(navController: NavController) {
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier =
                                     Modifier.clickable(enabled = !publishing) {
-                                        scope.launch {
-                                            val title = draft.title.trim()
-                                            val nodeName = draft.nodeName.trim()
-                                            if (title.isEmpty() || nodeName.isEmpty()) {
-                                                Toast.makeText(
-                                                    context,
-                                                    "标题或节点缺失，点条目重新编辑",
-                                                    Toast.LENGTH_SHORT,
-                                                )
-                                                    .show()
-                                            } else {
-                                                val once =
-                                                    V2ex.client.profileStore.profile.value?.once
-                                                if (once.isNullOrEmpty()) {
-                                                    Toast.makeText(
-                                                        context,
-                                                        "登录态缺失，请重新登录",
-                                                        Toast.LENGTH_SHORT,
-                                                    )
-                                                        .show()
-                                                } else {
-                                                    publishing = true
-                                                    try {
-                                                        val topicId =
-                                                            V2ex.topicRepository.write(
-                                                                title = title,
-                                                                content = draft.content.ifBlank { null },
-                                                                nodeName = nodeName,
-                                                                syntax = draft.syntax,
-                                                                once = once,
-                                                            )
-                                                        V2ex.draftStore.remove(draft.id)
-                                                        Toast.makeText(
-                                                            context,
-                                                            "已发布",
-                                                            Toast.LENGTH_SHORT,
-                                                        )
-                                                            .show()
-                                                        navController.navigate("topic/$topicId")
-                                                    } catch (error: Exception) {
-                                                        Toast.makeText(
-                                                            context,
-                                                            error.message ?: "发布失败",
-                                                            Toast.LENGTH_SHORT,
-                                                        )
-                                                            .show()
-                                                    }
-                                                    publishing = false
-                                                }
-                                            }
-                                        }
+                                        confirmSend = draft
                                     },
                             )
                             IconButton(onClick = { confirmDelete = draft }) {
@@ -205,6 +192,29 @@ fun DraftsScreen(navController: NavController) {
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = null }) {
+                    Text("取消")
+                }
+            },
+        )
+    }
+
+    confirmSend?.let { draft ->
+        AlertDialog(
+            onDismissRequest = { confirmSend = null },
+            title = { Text("确认发送") },
+            text = { Text("是否确认发送主题「${draft.title.ifBlank { "（无标题）" }}」？") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmSend = null
+                        publishDraft(draft)
+                    }
+                ) {
+                    Text("发送")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmSend = null }) {
                     Text("取消")
                 }
             },
