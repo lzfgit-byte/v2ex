@@ -348,6 +348,32 @@ class ParserTest {
     }
 
     @Test
+    fun `parse notes list items`() {
+        val html =
+            """
+            <div class="box">
+              <div class="note_item">
+                <div class="note_item_info">8 字符 &nbsp;·&nbsp; 2025 年 11 月 21 日</div>
+                <div class="note_item_icon_note"></div>
+                <div class="note_item_title"><a href="/notes/72698" class="black">--用户标签--内容</a></div>
+              </div>
+              <div class="note_item">
+                <div class="note_item_info">10 字符 &nbsp;·&nbsp; 2025 年 11 月 13 日</div>
+                <div class="note_item_title"><a href="/notes/68878" class="black">--config--内容</a></div>
+              </div>
+            </div>
+            """.trimIndent()
+
+        val notes = com.v2exnative.core.data.parse.NotesParser.parseNoteList(Jsoup.parse(html))
+
+        assertEquals(2, notes.size)
+        assertEquals(72698L, notes[0].id)
+        assertEquals("--用户标签--内容", notes[0].title)
+        assertTrue(notes[0].info.contains("8 字符"))
+        assertEquals(68878L, notes[1].id)
+    }
+
+    @Test
     fun `parse member page in english`() {
         // 无 Cookie 时站点返回英文版：V2EX member #N / joined on ...
         val html =

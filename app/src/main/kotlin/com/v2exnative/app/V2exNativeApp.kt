@@ -34,6 +34,8 @@ import com.v2exnative.app.ui.node.NodeScreen
 import com.v2exnative.app.ui.notification.NotificationsScreen
 import com.v2exnative.app.ui.profile.ProfileScreen
 import com.v2exnative.app.ui.balance.BalanceScreen
+import com.v2exnative.app.ui.notes.NoteEditScreen
+import com.v2exnative.app.ui.notes.NotesScreen
 import com.v2exnative.app.ui.proxy.ProxyScreen
 import com.v2exnative.app.ui.recent.RecentTopicsScreen
 import com.v2exnative.app.ui.rank.RankScreen
@@ -145,6 +147,10 @@ fun V2exNativeApp(settingsRepository: SettingsRepository) {
             composable("blocks") { BlockListScreen(navController) }
             composable("proxy") { ProxyScreen(navController) }
             composable("balance") { BalanceScreen(navController) }
+            composable("notes") { NotesScreen(navController) }
+            composable("noteEdit/{noteId}") { entry ->
+                NoteEditScreen(navController, entry.arguments?.getString("noteId")?.toLongOrNull() ?: 0L)
+            }
             composable("write") { WriteScreen(navController) }
             composable("sortTabs") { SortTabsScreen(navController) }
             composable("myNodes") { MyNodesScreen(navController) }

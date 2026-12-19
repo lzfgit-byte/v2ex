@@ -178,3 +178,10 @@ data class BalanceEntry(
     val balanceAfter: String,
     val description: String,
 )
+
+/** 记事本条目（服务端 /notes）：标题为内容首行（站点截断），info 为字符数·日期 */
+data class Note(
+    val id: Long,
+    val title: String,
+    val info: String,
+)

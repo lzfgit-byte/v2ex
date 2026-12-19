@@ -9,6 +9,7 @@ import com.v2exnative.core.data.repo.BalanceRepository
 import com.v2exnative.core.data.repo.MemberRepository
 import com.v2exnative.core.data.repo.MyRepository
 import com.v2exnative.core.data.repo.NodeRepository
+import com.v2exnative.core.data.repo.NotesRepository
 import com.v2exnative.core.data.repo.NotificationRepository
 import com.v2exnative.core.data.repo.RankRepository
 import com.v2exnative.core.data.repo.SearchRepository
@@ -36,6 +37,7 @@ object V2ex {
     lateinit var recentTopicsStore: RecentTopicsStore
         private set
     lateinit var navNodesStore: NavNodesStore
+    lateinit var notesRepository: NotesRepository
         private set
     lateinit var authRepository: AuthRepository
         private set
@@ -76,6 +78,7 @@ object V2ex {
             notificationRepository = NotificationRepository(client)
             rankRepository = RankRepository(client)
             balanceRepository = BalanceRepository(client)
+            notesRepository = NotesRepository(client)
             initialized = true
         }
     }
