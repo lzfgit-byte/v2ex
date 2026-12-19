@@ -290,6 +290,20 @@ fun TopicDetailScreen(
                             items(topic.supplements.size) { index ->
                                 SupplementCard(topic.supplements[index], index)
                             }
+                            // 正文与回复之间的分割：对齐 V2Fun「全部回复」头部行（上分割线 + 标签）
+                            item {
+                                Column(Modifier.padding(horizontal = 16.dp)) {
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                                    Spacer(Modifier.height(10.dp))
+                                    Text(
+                                        text = "全部回复",
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                }
+                            }
                         }
 
                         items(replyNodes.size) { index ->
