@@ -116,9 +116,9 @@ fun ProxyScreen(
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    // 保存按钮始终可点：关闭开关后也要能保存「关闭」状态
                     Button(
                         onClick = { viewModel.saveProxy(enabled, host, port) },
-                        enabled = enabled,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text("保存代理")

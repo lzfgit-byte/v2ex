@@ -66,7 +66,7 @@ V2EX HTML → Jsoup.parse(body, 最终URL) → handleHtml → Parser → model
 
 ### 4.3 代理
 
-- `ProxyStore` 持久化开关/地址/端口；`SettingsProxySelector` 在每次建立连接时实时读取，改配置即对新连接生效。
+- `ProxyStore` 持久化开关/地址/端口；**默认关闭**（未配置即直连），保存按钮在关闭状态同样可点，保证关闭可持久化；`SettingsProxySelector` 在每次建立连接时实时读取，改配置即对新连接生效。
 - 选择器公开给正文图片加载器（Coil）复用，保证图片与请求同出口。
 - 入口在「我的 → 网络代理」二级菜单页。
 
