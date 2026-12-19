@@ -83,7 +83,9 @@ V2EX HTML → Jsoup.parse(body, 最终URL) → handleHtml → Parser → model
 
 ### 4.6 UI 结构
 
-- 单 Activity + Navigation Compose；底部导航仅「首页 / 我的」；搜索在首页标题栏。
+- 单 Activity + Navigation Compose；底部导航仅「首页 / 我的」；搜索在首页标题栏；
+  底栏「我的」图标与「未读提醒」入口的未读红点由 profileStore.myNotification 实时驱动
+  （每个 HTML 响应右侧栏解析刷新）。
 - 每屏一个 ViewModel + UiState data class + StateFlow；错误以文案上屏（服务器 problem 原文优先）。
 - 深链：`v2exnative://topic/{id}`、`member/{name}`、`node/{name}`、`search?q={词}`（兼容 `/t/`、`/go/` 路径形式）。
 - 主题：跟随系统/浅色/深色（SettingsRepository 持久化）。
