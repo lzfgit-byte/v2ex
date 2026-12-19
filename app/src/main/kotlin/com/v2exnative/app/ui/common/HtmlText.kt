@@ -13,24 +13,39 @@ import android.text.Spanned
 import android.text.TextPaint
 import android.text.method.LinkMovementMethod
 import android.text.style.ClickableSpan
+import android.text.style.ImageSpan
 import android.text.style.URLSpan
 import android.util.LruCache
 import android.util.TypedValue
 import android.view.View
 import android.widget.TextView
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.text.HtmlCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -39,6 +54,8 @@ import com.v2exnative.core.data.net.V2exClient
 import com.v2exnative.core.data.V2ex
 import com.v2exnative.core.data.parse.ContentParser
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -77,12 +94,23 @@ fun HtmlText(
     val context = LocalContext.current
     val imageGetter = remember(context) { WebImageGetter(context) }
     var imageVersion by remember(html) { mutableStateOf(0) }
+    // 点击图片全屏放大（对应 V2Fun 的全局看图器）：图组限当前 HTML 块内的图片
+    var viewer by remember { mutableStateOf<ImageViewState?>(null) }
 
     val shown =
         remember(html, imageVersion) {
             runCatching {
                     HtmlRenderer.render(
-                        context, html, linkColor.toAndroidColor(), onInternalLinkClick, imageGetter
+                        context,
+                        html,
+                        linkColor.toAndroidColor(),
+                        onInternalLinkClick,
+                        onImageClick = { url ->
+                            val resolved = imageGetter.resolveSource(url)
+                            val urls = imageGetter.extractUrls(html).map(imageGetter::resolveSource)
+                            viewer = ImageViewState(urls, urls.indexOf(resolved).coerceAtLeast(0))
+                        },
+                        imageGetter,
                     )
                 }
                 .getOrNull()
@@ -114,6 +142,140 @@ fun HtmlText(
             }
         },
     )
+
+    viewer?.let { state ->
+        ImageViewer(
+            state = state,
+            onIndexChange = { index -> viewer = state.copy(index = index.coerceIn(state.urls.indices)) },
+            onDismiss = { viewer = null },
+        )
+    }
+}
+
+/** 看图器状态：当前 HTML 块解析出的图片地址列表与打开位置 */
+private data class ImageViewState(val urls: List<String>, val index: Int)
+
+/**
+ * 全屏看图：双指缩放、双击 1x/2.5x 切换、未缩放时左右滑动切换同组图片、单击关闭。
+ * 图片按屏宽采样拉取（走应用代理设置），加载中转圈。
+ */
+@Composable
+private fun ImageViewer(
+    state: ImageViewState,
+    onIndexChange: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val url = state.urls.getOrNull(state.index).orEmpty()
+    val context = LocalContext.current
+    var bitmap by remember(url) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(url) { bitmap = ImageLoader.load(context, url) }
+    var scale by remember(state.index) { mutableFloatStateOf(1f) }
+    var offset by remember(state.index) { mutableStateOf(Offset.Zero) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .pointerInput(state.index) {
+                        // PointerInputScope（1.7.x）不是 CoroutineScope，并发手势需 coroutineScope 包裹
+                        var swipeAccum = 0f
+                        coroutineScope {
+                            launch {
+                                detectTapGestures(
+                                    onTap = { onDismiss() },
+                                    onDoubleTap = {
+                                        if (scale > 1.05f) {
+                                            scale = 1f
+                                            offset = Offset.Zero
+                                        } else {
+                                            scale = 2.5f
+                                        }
+                                    },
+                                )
+                            }
+                            launch {
+                                detectTransformGestures { _, pan, zoom, _ ->
+                                    val next = (scale * zoom).coerceIn(1f, 5f)
+                                    scale = next
+                                    if (next > 1.01f) {
+                                        offset += pan
+                                        swipeAccum = 0f
+                                    } else {
+                                        // 未缩放时横向拖动切换图片
+                                        swipeAccum += pan.x
+                                        if (kotlin.math.abs(swipeAccum) > 120f) {
+                                            onIndexChange(state.index + if (swipeAccum < 0) 1 else -1)
+                                            swipeAccum = 0f
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+            contentAlignment = Alignment.Center,
+        ) {
+            val bmp = bitmap
+            if (bmp != null) {
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = null,
+                    modifier =
+                        Modifier.graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = offset.x
+                            translationY = offset.y
+                        },
+                )
+            } else {
+                androidx.compose.material3.CircularProgressIndicator(color = Color.White)
+            }
+        }
+    }
+}
+
+/** 看图加载：按屏宽采样拉取原图（走应用代理设置） */
+private object ImageLoader {
+    private val client by lazy {
+        OkHttpClient.Builder()
+            .proxySelector(V2ex.client.proxySelector)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .build()
+    }
+
+    suspend fun load(context: Context, url: String): Bitmap? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                    client
+                        .newCall(
+                            Request.Builder()
+                                .url(url)
+                                .header("User-Agent", V2exClient.USER_AGENT)
+                                .get()
+                                .build()
+                        )
+                        .execute()
+                        .use { response ->
+                            if (!response.isSuccessful) return@use null
+                            val bytes = response.body?.bytes() ?: return@use null
+                            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                            val target = context.resources.displayMetrics.widthPixels
+                            var sample = 1
+                            while (bounds.outWidth > target * 2) sample *= 2
+                            BitmapFactory.Options()
+                                .apply { inSampleSize = sample }
+                                .let { opts -> BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) }
+                        }
+                }
+                .getOrNull()
+        }
 }
 
 /** 把站内相对链接转成应用内导航，其余交给浏览器 */
@@ -146,6 +308,7 @@ object HtmlRenderer {
         html: String,
         linkColor: Int,
         onInternalLinkClick: (String) -> Unit,
+        onImageClick: (String) -> Unit = {},
         imageGetter: Html.ImageGetter = WebImageGetter(context),
     ): CharSequence {
         val sanitized = ContentParser.sanitize(html)
@@ -153,12 +316,34 @@ object HtmlRenderer {
             HtmlCompat.fromHtml(sanitized, HtmlCompat.FROM_HTML_MODE_LEGACY, imageGetter, null)
 
         val builder = SpannableStringBuilder(spanned)
+        val imageSpans = builder.getSpans(0, builder.length, ImageSpan::class.java)
+        val wrappedImages = mutableListOf<ImageSpan>()
         val spans = builder.getSpans(0, builder.length, URLSpan::class.java)
         for (span in spans) {
-            val url = span.url
-            if (!url.startsWith("/")) continue // 外链保留 URLSpan，由浏览器打开
             val start = builder.getSpanStart(span)
             val end = builder.getSpanEnd(span)
+            val wrapped = builder.getSpans(start, end, ImageSpan::class.java).firstOrNull()
+            if (wrapped != null) {
+                // 回复里的图是 <a><img></a> 包裹：点击放大查看，不跳浏览器
+                wrappedImages += wrapped
+                builder.removeSpan(span)
+                val source = wrapped.source.orEmpty()
+                builder.setSpan(
+                    object : ClickableSpan() {
+                        override fun onClick(widget: View) = onImageClick(source)
+
+                        override fun updateDrawState(ds: TextPaint) {
+                            ds.isUnderlineText = false
+                        }
+                    },
+                    start,
+                    end,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
+                continue
+            }
+            val url = span.url
+            if (!url.startsWith("/")) continue // 外链保留 URLSpan，由浏览器打开
             val clickable =
                 object : ClickableSpan() {
                     override fun onClick(widget: View) {
@@ -172,6 +357,25 @@ object HtmlRenderer {
                 }
             builder.removeSpan(span)
             builder.setSpan(clickable, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        // 正文裸图（无 <a> 包裹）同样可点放大
+        for (img in imageSpans) {
+            if (wrappedImages.contains(img)) continue
+            val start = builder.getSpanStart(img)
+            val end = builder.getSpanEnd(img)
+            val source = img.source.orEmpty()
+            builder.setSpan(
+                object : ClickableSpan() {
+                    override fun onClick(widget: View) = onImageClick(source)
+
+                    override fun updateDrawState(ds: TextPaint) {
+                        ds.isUnderlineText = false
+                    }
+                },
+                start,
+                end,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
         }
 
         // 去掉尾部换行：V2EX 的 HTML 在 </p> 后带裸换行，TextView 会原样渲染出空行
@@ -227,6 +431,9 @@ class WebImageGetter(private val context: Context) : Html.ImageGetter {
     /** 提取 HTML 中所有 <img> 的 src，用于预取 */
     fun extractUrls(html: String): List<String> =
         Regex("<img[^>]*src=\"([^\"]+)\"").findAll(html).map { it.groupValues[1] }.toList()
+
+    /** 对外暴露地址解析（看图器图组用） */
+    fun resolveSource(source: String): String = resolve(source)
 
     private fun resolve(source: String): String =
         when {
