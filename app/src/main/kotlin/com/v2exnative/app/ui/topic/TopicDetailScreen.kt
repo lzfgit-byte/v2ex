@@ -88,8 +88,6 @@ import com.v2exnative.app.ui.common.ErrorState
 import com.v2exnative.app.ui.common.EmojiPickerPanel
 import com.v2exnative.app.ui.common.FullScreenLoading
 import com.v2exnative.app.ui.common.SmileyIcon
-import com.v2exnative.app.ui.common.SharedImageCache
-import com.v2exnative.app.ui.common.WebImageGetter
 import com.v2exnative.app.ui.common.HtmlText
 import com.v2exnative.app.ui.common.ImageUploadButton
 import com.v2exnative.app.ui.common.LoadingPlaceholderDrawable
@@ -105,9 +103,7 @@ import com.v2exnative.core.model.ReplyQuote
 import com.v2exnative.core.model.Supplement
 import com.v2exnative.core.model.Topic
 import java.util.Base64
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
 
@@ -710,30 +706,21 @@ private fun ReplyComposerOverlay(
         editText.setSelection(at + text.length)
     }
 
-    fun insertEmoticon(code: String, url: String) {
+    fun insertEmoticon(code: String, resId: Int) {
         val at = caretAt()
-        // 缓存命中直接插真图；否则立即插占位小方块（不等待下载），后台下载完成后原位换真图
-        val cached = SharedImageCache.get(url)
+        // 本地资产（随应用打包）：立即插真图，不下载不等待
+        val drawable = context.getDrawable(resId)
+        drawable?.setBounds(0, 0, drawable.intrinsicWidth, drawable.intrinsicHeight)
         val side = (16 * context.resources.displayMetrics.density).toInt()
         val piece = SpannableStringBuilder(EMOTICON_PLACEHOLDER.toString())
-        val span = ImageSpan(cached ?: LoadingPlaceholderDrawable(side, side), code)
-        piece.setSpan(span, 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        piece.setSpan(
+            ImageSpan(drawable ?: LoadingPlaceholderDrawable(side, side), code),
+            0,
+            1,
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+        )
         editText.editableText.replace(at, at, piece)
         editText.setSelection(at + 1)
-        if (cached != null) return
-        scope.launch {
-            val getter = WebImageGetter(context)
-            val loaded = withContext(Dispatchers.IO) { getter.prefetch(url) }
-            val drawable = if (loaded) SharedImageCache.get(url) else null
-            if (drawable == null) return@launch
-            val text = editText.editableText
-            val start = text.getSpanStart(span)
-            val end = text.getSpanEnd(span)
-            if (start >= 0 && end > start) {
-                text.removeSpan(span)
-                text.setSpan(ImageSpan(drawable, code), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            }
-        }
     }
 
     // 预填引用（@用户 #楼层）：前缀变化重置输入态
@@ -781,8 +768,8 @@ private fun ReplyComposerOverlay(
                 // 表情插入光标处（经典码插图标、Unicode 插字符）
                 EmojiPickerPanel(
                     onInsert = { code ->
-                        val classic = classicEmoticons.firstOrNull { it.first == code }
-                        if (classic != null) insertEmoticon(code, classic.second)
+                        val classic = classicEmoticons.firstOrNull { it.code == code }
+                        if (classic != null) insertEmoticon(code, classic.resId)
                         else insertPlain(code)
                     },
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(200.dp),

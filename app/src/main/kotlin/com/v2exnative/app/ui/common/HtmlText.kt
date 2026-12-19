@@ -280,6 +280,7 @@ private object ImageLoader {
 
     suspend fun load(context: Context, url: String): Bitmap? =
         withContext(Dispatchers.IO) {
+            if (url.startsWith("drawable://")) return@withContext localBitmap(context, url)
             runCatching {
                     client
                         .newCall(
@@ -305,6 +306,22 @@ private object ImageLoader {
                 }
                 .getOrNull()
         }
+
+    /** 本地 drawable → Bitmap（看图器显示本地表情） */
+    private fun localBitmap(context: Context, url: String): Bitmap? {
+        val id =
+            context.resources.getIdentifier(
+                url.removePrefix("drawable://"), "drawable", context.packageName
+            )
+        val d = if (id == 0) null else context.getDrawable(id)
+        if (d == null || d.intrinsicWidth <= 0) return null
+        return Bitmap.createBitmap(
+            d.intrinsicWidth, d.intrinsicHeight, Bitmap.Config.ARGB_8888
+        ).also { bmp ->
+            d.setBounds(0, 0, d.intrinsicWidth, d.intrinsicHeight)
+            Canvas(bmp).also { c -> d.draw(c) }
+        }
+    }
 }
 
 /** 把站内相对链接转成应用内导航，其余交给浏览器 */
@@ -459,13 +476,15 @@ class WebImageGetter(
     }
 
     override fun getDrawable(source: String): Drawable? =
-        SharedImageCache.get(resolve(source)) ?: placeholder()
+        localDrawable(source) ?: SharedImageCache.get(resolve(source)) ?: placeholder()
 
-    /** 是否已在全局缓存（预取跳过判断用） */
-    fun cached(source: String): Boolean = SharedImageCache.get(resolve(source)) != null
+    /** 是否已就绪（本地 drawable 直接就绪；网络图看全局缓存） */
+    fun cached(source: String): Boolean =
+        localDrawable(source) != null || SharedImageCache.get(resolve(source)) != null
 
     /** 后台预取图片并写入全局缓存（IO 线程调用）；成功入库返回 true */
     fun prefetch(source: String): Boolean {
+        if (localDrawable(source) != null) return true
         val url = resolve(source)
         if (SharedImageCache.get(url) != null) return true
         return try {
@@ -489,6 +508,19 @@ class WebImageGetter(
             // 预取失败保持占位图显示
             false
         }
+    }
+
+    /** 本地 drawable（drawable:// 名称，随应用打包）：直接返回、不下载 */
+    private fun localDrawable(source: String): Drawable? {
+        if (!source.startsWith("drawable://")) return null
+        val id =
+            context.resources.getIdentifier(
+                source.removePrefix("drawable://"), "drawable", context.packageName
+            )
+        if (id == 0) return null
+        val drawable = context.getDrawable(id) ?: return null
+        drawable.setBounds(0, 0, drawable.intrinsicWidth, drawable.intrinsicHeight)
+        return drawable
     }
 
     /** loading 占位图：跟字一样大的小方块（随字号缩放），加载完成替换为真实图 */

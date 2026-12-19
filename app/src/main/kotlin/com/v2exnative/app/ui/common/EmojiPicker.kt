@@ -31,44 +31,52 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.v2exnative.app.R
 
 /**
  * 表情面板：分类网格（经典表情图 + Unicode 表情分组），点按插入光标处。
  * 表情定义对齐 V2Next 脚本（classicsEmoticons / emojiEmoticons）：
  * 经典表情插入文本码（[狗头] 等）；Unicode 表情直接插入字符。
- * 经典表情图为高分辨率版（64px，内联展示约 24dp 清晰）；站点正文/回复 HTML 只输出
- * 文本码，渲染层用 [renderEmoticons] 把码替换为 img 标签补图。
+ * 经典表情图随应用打包（res/drawable-nodpi 本地资产，不再逐次下载）；站点正文/回复
+ * HTML 只输出文本码，渲染层用 [renderEmoticons] 把码替换为本地 drawable 的 img 标签；
+ * 发送形态保持文本码（站点 content_rendered 原样保留码、不渲染为图）。
  */
+/** 经典表情：文本码 + 本地 drawable（随应用打包，内联约 24dp 清晰） */
+data class ClassicEmoticon(val code: String, val resId: Int, val name: String)
+
 val classicEmoticons =
     listOf(
-        "[狗头]" to "https://i.imgur.com/0icl60r.png",
-        "[doge]" to "https://i.imgur.com/HyphI6d.png",
-        "[受虐滑稽]" to "https://i.imgur.com/PS1pxd9.png",
-        "[马]" to "https://i.imgur.com/ANFUX52.png",
-        "[二哈]" to "https://i.imgur.com/dOeP4XD.png",
-        "[舔屏]" to "https://i.imgur.com/LmETy9N.png",
-        "[辣眼睛]" to "https://i.imgur.com/3fSUmi8.png",
-        "[吃瓜]" to "https://i.imgur.com/0L26og9.png",
-        "[不高兴]" to "https://i.imgur.com/N7JEuvc.png",
-        "[真棒]" to "https://i.imgur.com/w8YEw9Q.png",
-        "[鄙视]" to "https://i.imgur.com/8JFNANq.png",
-        "[疑问]" to "https://i.imgur.com/EbbTQAR.png",
-        "[吐舌]" to "https://i.imgur.com/Ovj56Cd.png",
-        "[笑眼]" to "https://i.imgur.com/PI1CfEr.png",
-        "[大哭]" to "https://i.imgur.com/b4X9XLE.png",
-        "[喷]" to "https://i.imgur.com/wnZL13L.png",
-        "[苦笑]" to "https://i.imgur.com/NAfspZ1.png",
-        "[喝酒]" to "https://i.imgur.com/rVbSVak.png",
-        "[捂脸]" to "https://i.imgur.com/qqBqgVm.png",
-        "[阴险]" to "https://i.imgur.com/e94jbaT.png",
-        "[怒]" to "https://i.imgur.com/iMXxNxh.png",
+        ClassicEmoticon("[狗头]", R.drawable.emoticon_gou, "emoticon_gou"),
+        ClassicEmoticon("[doge]", R.drawable.emoticon_doge, "emoticon_doge"),
+        ClassicEmoticon("[受虐滑稽]", R.drawable.emoticon_shounu, "emoticon_shounu"),
+        ClassicEmoticon("[马]", R.drawable.emoticon_ma, "emoticon_ma"),
+        ClassicEmoticon("[二哈]", R.drawable.emoticon_erha, "emoticon_erha"),
+        ClassicEmoticon("[舔屏]", R.drawable.emoticon_tianping, "emoticon_tianping"),
+        ClassicEmoticon("[辣眼睛]", R.drawable.emoticon_layanjing, "emoticon_layanjing"),
+        ClassicEmoticon("[吃瓜]", R.drawable.emoticon_chigua, "emoticon_chigua"),
+        ClassicEmoticon("[不高兴]", R.drawable.emoticon_bugaoxing, "emoticon_bugaoxing"),
+        ClassicEmoticon("[真棒]", R.drawable.emoticon_zhenbang, "emoticon_zhenbang"),
+        ClassicEmoticon("[鄙视]", R.drawable.emoticon_bishi, "emoticon_bishi"),
+        ClassicEmoticon("[疑问]", R.drawable.emoticon_yiwen, "emoticon_yiwen"),
+        ClassicEmoticon("[吐舌]", R.drawable.emoticon_tushe, "emoticon_tushe"),
+        ClassicEmoticon("[笑眼]", R.drawable.emoticon_xiaoyan, "emoticon_xiaoyan"),
+        ClassicEmoticon("[大哭]", R.drawable.emoticon_daku, "emoticon_daku"),
+        ClassicEmoticon("[喷]", R.drawable.emoticon_pen, "emoticon_pen"),
+        ClassicEmoticon("[苦笑]", R.drawable.emoticon_kurao, "emoticon_kurao"),
+        ClassicEmoticon("[喝酒]", R.drawable.emoticon_hejiu, "emoticon_hejiu"),
+        ClassicEmoticon("[捂脸]", R.drawable.emoticon_wulian, "emoticon_wulian"),
+        ClassicEmoticon("[阴险]", R.drawable.emoticon_yinxian, "emoticon_yinxian"),
+        ClassicEmoticon("[怒]", R.drawable.emoticon_nu, "emoticon_nu"),
     )
 
-/** HTML 中经典表情文本码替换为 img 标签（正文/回复渲染补图） */
+/** HTML 中经典表情文本码替换为本地 drawable 的 img 标签（渲染补图） */
 fun renderEmoticons(html: String): String {
     var out = html
-    classicEmoticons.forEach { (name, url) ->
-        out = out.replace(name, "<img src=\"$url\" alt=\"$name\"/>")
+    classicEmoticons.forEach { emoticon ->
+        out = out.replace(
+            emoticon.code,
+            "<img src=\"drawable://${emoticon.name}\" alt=\"${emoticon.code}\"/>",
+        )
     }
     return out
 }
@@ -127,20 +135,20 @@ fun EmojiPickerPanel(onInsert: (String) -> Unit, modifier: Modifier = Modifier) 
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         SectionTitle("经典")
-        classicEmoticons.chunked(cols).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { (name, url) ->
-                    AsyncImage(
-                        model = url,
-                        contentDescription = name,
-                        modifier =
-                            Modifier.size(30.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .clickable { onInsert(name) },
-                    )
+            classicEmoticons.chunked(cols).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { emoticon ->
+                        AsyncImage(
+                            model = emoticon.resId,
+                            contentDescription = emoticon.code,
+                            modifier =
+                                Modifier.size(30.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .clickable { onInsert(emoticon.code) },
+                        )
+                    }
                 }
             }
-        }
         emojiGroups.forEach { (title, emojis) ->
             SectionTitle(title)
             // 表情单元格 30dp 宽（24sp 字符居中）+ 间距 10dp：与经典格同占宽，同列数分块
