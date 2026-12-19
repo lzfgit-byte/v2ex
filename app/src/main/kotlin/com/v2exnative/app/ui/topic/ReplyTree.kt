@@ -84,9 +84,13 @@ object ReplyTree {
         nodes.flatMap { listOf(it) + flatten(it.children) }
 
     private fun stripLeadingMention(reply: Reply, username: String): Reply {
+        // 站点把 @用户名 渲染成链接（@ 可能在链接外或链接文本内）；
+        // 正文带结构包裹（markdown_body 的 div/p、成楼引用的 span.reply-at），允许开头结构标签
         val regex =
             Regex(
-                "^\\s*@\\s*<a[^>]*href=\"/member/${Regex.escape(username)}\"[^>]*>[^<]*</a>\\s*",
+                "^\\s*(?:<div[^>]*>|</div>|<p>|</p>|<span[^>]*>|</span>|<br\\s*/?>|\\s)*@?\\s*" +
+                    "<a[^>]*href=\"/member/${Regex.escape(username)}\"[^>]*>\\s*@?\\s*[^<]*</a>\\s*" +
+                    "(?:</span>)?\\s*",
                 RegexOption.IGNORE_CASE,
             )
         val parsed = reply.parsedContent?.replaceFirst(regex, "")

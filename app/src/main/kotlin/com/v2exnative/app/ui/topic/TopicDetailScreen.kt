@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.ArrowCircleUp
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -108,6 +109,8 @@ fun TopicDetailScreen(
     var composing by remember { mutableStateOf(false) }
     // 评论面板的附言模式：发送走 /append（新附言进附言区，不占楼层）
     var appendMode by remember { mutableStateOf(false) }
+    // 回复目标楼层：null=普通回复；非 null=回复该楼（输入框预填 @提及引用）
+    var replyTarget by remember { mutableStateOf<Reply?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
     var confirmThank by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -161,6 +164,7 @@ fun TopicDetailScreen(
                     onReply = {
                         composing = true
                         appendMode = false
+                        replyTarget = null
                     },
                     onMemberClick = {
                         topic.member?.username?.let { navController.navigate("member/$it") }
@@ -257,6 +261,7 @@ fun TopicDetailScreen(
                                             {
                                                 menuExpanded = false
                                                 appendMode = true
+                                                replyTarget = null
                                                 composing = true
                                             }
                                         } else null,
@@ -293,6 +298,11 @@ fun TopicDetailScreen(
                                 reply = node.reply,
                                 depth = node.depth,
                                 onThank = { viewModel.thankReply(node.reply.id) },
+                                onReplyFloor = {
+                                    replyTarget = node.reply
+                                    appendMode = false
+                                    composing = true
+                                },
                                 onMemberClick = {
                                     navController.navigate("member/${node.reply.member.username}")
                                 },
@@ -324,9 +334,19 @@ fun TopicDetailScreen(
                         ReplyComposerOverlay(
                             replying = state.replying,
                             append = appendMode,
+                            // 回复该楼：输入框预填 @用户 #楼层 引用（站点解析成楼中楼）
+                            prefixText =
+                                replyTarget?.let { target ->
+                                    buildString {
+                                        append("@${target.member.username}")
+                                        target.no?.let { append(" #$it") }
+                                        append(" ")
+                                    }
+                                }.orEmpty(),
                             onDismiss = {
                                 composing = false
                                 appendMode = false
+                                replyTarget = null
                             },
                             // 发送成功后才收起面板；失败保留面板与输入内容，可修改重发
                             onSend = { content ->
@@ -338,7 +358,8 @@ fun TopicDetailScreen(
                                         }
                                     }
                                 } else {
-                                    viewModel.reply(content) { success ->
+                                    // 回复该楼：携带父楼层 id，站点据此成楼
+                                    viewModel.reply(content, replyTarget?.id) { success ->
                                         if (success) composing = false
                                     }
                                 }
@@ -609,8 +630,10 @@ private fun ReplyComposerOverlay(
     onDismiss: () -> Unit,
     onSend: (String) -> Unit,
     append: Boolean = false,
+    prefixText: String = "",
 ) {
-    var value by remember { mutableStateOf(TextFieldValue()) }
+    // 预填引用（@用户 #楼层）：前缀变化重置输入态
+    var value by remember(prefixText) { mutableStateOf(TextFieldValue(prefixText)) }
     val context = LocalContext.current
     Box(Modifier.fillMaxSize()) {
         Box(
@@ -697,6 +720,7 @@ private fun ReplyItem(
     reply: Reply,
     depth: Int = 0,
     onThank: () -> Unit,
+    onReplyFloor: () -> Unit,
     onMemberClick: () -> Unit,
     onInternalLinkClick: (String) -> Unit,
 ) {
@@ -785,6 +809,13 @@ private fun ReplyItem(
                     text = reply.created,
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                // 回复该楼：打开评论面板并预填 @提及引用
+                Icon(
+                    Icons.AutoMirrored.Filled.Reply,
+                    contentDescription = "回复该楼",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp).clickable(onClick = onReplyFloor),
                 )
                 // 回复感谢与底栏一致：未感谢红边框空心、已感谢红色实心，计数在右侧
                 Row(

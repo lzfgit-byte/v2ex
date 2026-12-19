@@ -90,8 +90,9 @@ class TopicDetailViewModel(private val topicId: Long) : ViewModel() {
         }
     }
 
-    /** 发送回复；onResult（主线程）告知成功/失败，由调用方决定是否收起输入面板 */
-    fun reply(content: String, onResult: (Boolean) -> Unit = {}) {
+    /** 发送回复；parentId 为父楼层 id（回复该楼时携带，站点据此成楼）；
+     *  onResult（主线程）告知成功/失败，由调用方决定是否收起输入面板 */
+    fun reply(content: String, parentId: Long? = null, onResult: (Boolean) -> Unit = {}) {
         val once = V2ex.client.profileStore.profile.value?.once
         if (once == null) {
             _uiState.update { it.copy(actionMessage = "请先登录") }
@@ -103,7 +104,7 @@ class TopicDetailViewModel(private val topicId: Long) : ViewModel() {
         viewModelScope.launch {
             _uiState.update { it.copy(replying = true) }
             try {
-                V2ex.topicRepository.reply(topicId, content, once)
+                V2ex.topicRepository.reply(topicId, content, once, parentId)
                 reloadAllReplies()
                 _uiState.update { it.copy(replying = false, actionMessage = "回复成功") }
                 onResult(true)

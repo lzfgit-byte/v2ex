@@ -62,17 +62,22 @@ object ReplyParser {
             reply.select(".reply-strip, .reply-quote, .reply-to, .reply-chip").remove()
             val contentElement = reply.selectFirst(".reply_content")
 
-            // 无引用链且未开启楼中楼时，从正文 @成员 推断引用
+            // 无引用链时从正文 @成员 推断引用：楼中楼关闭时全量推断；
+            // 开启时只取带楼层号的提及——跨页回某楼的回复站点在末页平铺渲染，
+            // 正文仅留 @提及（无引用装饰），据此才能成楼
             val threadBox = closestWithSelf(element, ".reply-threads")
-            if (
-                references.isEmpty() && (threadBox == null || threadBox.hasClass("reply-threads-off"))
-            ) {
+            val threadsOff = threadBox == null || threadBox.hasClass("reply-threads-off")
+            if (references.isEmpty()) {
                 contentElement?.select("a[href^=\"/member/\"]")?.forEach { link ->
                     val username =
                         Regex("^/member/([A-Za-z0-9_]+)$").find(link.attr("href"))
                             ?.groupValues?.get(1)
                     val previous = link.previousSibling()
-                    if (username != null && previous is TextNode && Regex("@\\s*$").containsMatchIn(previous.text())) {
+                    val prefixMention =
+                        previous is TextNode && Regex("@\\s*$").containsMatchIn(previous.text())
+                    // 站点把整段 @用户名 渲染成链接时前序文本为空：链接文本自带 @ 也算提及
+                    val linkMention = link.text().startsWith("@")
+                    if (username != null && (prefixMention || linkMention)) {
                         val next = link.nextSibling()
                         val no =
                             if (next is TextNode) {
@@ -80,7 +85,9 @@ object ReplyParser {
                             } else {
                                 null
                             }
-                        references.add(ReplyQuote(username = username, no = no))
+                        if (no != null || threadsOff) {
+                            references.add(ReplyQuote(username = username, no = no))
+                        }
                     }
                 }
             }

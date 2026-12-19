@@ -65,9 +65,11 @@ class TopicRepository(
         )
     }
 
-    /** 回复帖子 */
-    suspend fun reply(topicId: Long, content: String, once: String) {
-        client.postForm("/t/$topicId", mapOf("content" to content, "once" to once))
+    /** 回复帖子；parentId 为父楼层 id（回复表单隐藏 parent_id 字段，站点据此成楼） */
+    suspend fun reply(topicId: Long, content: String, once: String, parentId: Long? = null) {
+        val params = linkedMapOf("content" to content, "once" to once)
+        parentId?.let { params["parent_id"] = it.toString() }
+        client.postForm("/t/$topicId", params)
     }
 
     /** 编辑预填正文：GET /edit/topic/{id} 编辑表单（编辑器 textarea 优先，兜底 topic_content 输入框） */
