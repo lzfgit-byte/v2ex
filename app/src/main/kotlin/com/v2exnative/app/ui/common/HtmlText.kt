@@ -25,6 +25,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,8 +41,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -60,6 +63,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
+import kotlin.math.min
 
 /** Compose 颜色转 Android color int（避免依赖 toColorInt 扩展） */
 private fun Color.toAndroidColor(): Int =
@@ -157,7 +161,7 @@ private data class ImageViewState(val urls: List<String>, val index: Int)
 
 /**
  * 全屏看图：双指缩放、双击 1x/2.5x 切换、未缩放时左右滑动切换同组图片、单击关闭。
- * 图片按屏宽采样拉取（走应用代理设置），加载中转圈。
+ * 未缩放时等比占满屏幕且不裁剪（contain-fit）；图片按屏宽采样拉取（走应用代理设置），加载中转圈。
  */
 @Composable
 private fun ImageViewer(
@@ -221,16 +225,29 @@ private fun ImageViewer(
         ) {
             val bmp = bitmap
             if (bmp != null) {
+                // 未缩放时等比占满屏幕且不裁剪（contain-fit）：取宽/高两方向缩放比的较小者，
+                // 缩放倍数（1x–5x、双击 2.5x）在此基础上叠加
+                val metrics = context.resources.displayMetrics
+                val density = metrics.density
+                val fit =
+                    min(
+                        metrics.widthPixels.toFloat() / bmp.width.toFloat(),
+                        metrics.heightPixels.toFloat() / bmp.height.toFloat(),
+                    )
+                val boxWidth = (bmp.width * fit / density).dp
+                val boxHeight = (bmp.height * fit / density).dp
                 Image(
                     bitmap = bmp.asImageBitmap(),
                     contentDescription = null,
+                    contentScale = ContentScale.Fit,
                     modifier =
-                        Modifier.graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
-                            translationX = offset.x
-                            translationY = offset.y
-                        },
+                        Modifier.size(boxWidth, boxHeight)
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                                translationX = offset.x
+                                translationY = offset.y
+                            },
                 )
             } else {
                 androidx.compose.material3.CircularProgressIndicator(color = Color.White)
@@ -417,10 +434,12 @@ class WebImageGetter(private val context: Context) : Html.ImageGetter {
                 val bytes = response.body?.bytes() ?: return
                 val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return
                 val scaled = scaleToWidth(bitmap, MAX_WIDTH_PX)
-                val drawable = BitmapDrawable(context.resources, scaled)
+                // 展示限高：内联图高度不超过 1/3 屏（等比缩，避免长截图撑满整屏）
+                val capped = capHeight(scaled, context.resources.displayMetrics.heightPixels / 3)
+                val drawable = BitmapDrawable(context.resources, capped)
                 // ImageSpan 的高度测量依赖 drawable 的 bounds（默认首绘才设置，
                 // 且绘制后不触发重排会导致图高恒为 0）；入缓存时立即设好 bounds
-                drawable.setBounds(0, 0, scaled.width, scaled.height)
+                drawable.setBounds(0, 0, capped.width, capped.height)
                 cache.put(url, drawable)
             }
         } catch (_: Exception) {
@@ -446,6 +465,13 @@ class WebImageGetter(private val context: Context) : Html.ImageGetter {
         if (bitmap.width <= maxWidth) return bitmap
         val height = (bitmap.height * maxWidth.toFloat() / bitmap.width).toInt().coerceAtLeast(1)
         return Bitmap.createScaledBitmap(bitmap, maxWidth, height, true)
+    }
+
+    private fun capHeight(bitmap: Bitmap, maxHeight: Int): Bitmap {
+        if (maxHeight <= 0 || bitmap.height <= maxHeight) return bitmap
+        val width =
+            (bitmap.width * maxHeight.toFloat() / bitmap.height).toInt().coerceAtLeast(1)
+        return Bitmap.createScaledBitmap(bitmap, width, maxHeight, true)
     }
 
     private companion object {
