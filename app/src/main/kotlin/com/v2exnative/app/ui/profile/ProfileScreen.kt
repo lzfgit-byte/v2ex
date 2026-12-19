@@ -59,12 +59,14 @@ import coil.compose.AsyncImage
 import com.v2exnative.app.settings.SettingsRepository
 import com.v2exnative.app.settings.ThemeMode
 import com.v2exnative.app.ui.common.CoinBalance
+import com.v2exnative.app.ui.common.RedDot
+import com.v2exnative.app.ui.common.UnreadRed
 import com.v2exnative.app.ui.common.vmFactory
 import com.v2exnative.core.model.Profile
 
 /**
  * 「我的」页（对齐 V2Fun Profile）：用户信息卡 + 图标菜单列表。
- * 登录态入口：节点收藏 / 主题收藏 / 特别关注 / 未读提醒（带未读数角标）；
+ * 登录态入口：节点收藏 / 主题收藏 / 特别关注 / 未读提醒（带未读红点与计数）；
  * 通用入口：历史最热 / 最近浏览 / 节点导航 / 社区排行 / 屏蔽规则 / 网络代理。
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -361,12 +363,20 @@ private fun MenuRow(
             modifier = Modifier.weight(1f),
         )
         if (badge != null && badge > 0) {
-            Text(
-                text = badge.toString(),
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.primary,
+            // 未读红点 + 未读数（红色）：红点提醒、数字供查看数量
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(end = 8.dp),
-            )
+            ) {
+                RedDot()
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = badge.toString(),
+                    fontSize = 12.sp,
+                    color = UnreadRed,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
         }
     }
 }

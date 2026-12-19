@@ -1,6 +1,8 @@
 package com.v2exnative.app
 
 import android.net.Uri
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -12,8 +14,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -21,6 +26,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.v2exnative.app.settings.SettingsRepository
+import com.v2exnative.app.ui.common.RedDot
 import com.v2exnative.app.ui.home.HomeScreen
 import com.v2exnative.app.ui.hometabs.SortTabsScreen
 import com.v2exnative.app.ui.hotest.HotestScreen
@@ -44,6 +50,7 @@ import com.v2exnative.app.ui.search.SearchScreen
 import com.v2exnative.app.ui.topic.TopicDetailScreen
 import com.v2exnative.app.ui.write.WriteScreen
 import com.v2exnative.app.ui.block.BlockListScreen
+import com.v2exnative.core.data.V2ex
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** 深链待处理路由：MainActivity 写入，导航层消费后清空 */
@@ -89,6 +96,10 @@ fun V2exNativeApp(settingsRepository: SettingsRepository) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
+    // 未读提醒红点：profileStore 随响应解析实时刷新，底栏「我的」图标右上提示
+    val profile by V2ex.client.profileStore.profile.collectAsState()
+    val hasUnreadNotification = (profile?.myNotification ?: 0) > 0
+
     // 消费深链：启动或运行中收到 v2exnative:// 链接时跳转
     LaunchedEffect(navController) {
         DeepLinkHolder.pendingRoute.collect { route ->
@@ -112,7 +123,14 @@ fun V2exNativeApp(settingsRepository: SettingsRepository) {
                     NavigationBarItem(
                         selected = currentRoute == "profile",
                         onClick = { navController.switchTab("profile") },
-                        icon = { Icon(Icons.Default.Person, contentDescription = "我的") },
+                        icon = {
+                            Box {
+                                Icon(Icons.Default.Person, contentDescription = "我的")
+                                if (hasUnreadNotification) {
+                                    RedDot(Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = 1.dp))
+                                }
+                            }
+                        },
                         label = { Text("我的") },
                     )
                 }
