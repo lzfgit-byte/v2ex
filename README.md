@@ -32,10 +32,11 @@ V2EX 的 Android 原生客户端（Kotlin + Jetpack Compose），是 V2Fun（Rea
 ├── core/data     Android 库：V2EX 抓取与解析层
 │   ├── net       V2exClient（OkHttp + 持久化 CookieJar）、ProfileStore
 │   ├── parse     TopicParser / ReplyParser / MemberParser / ContentParser
-│   └── repo      Auth / Topic / Search(SOV2EX) / Node / Member 仓储
+│   └── repo      Auth / Topic / Search(SOV2EX) / Node / Member / My 仓储
 └── app           Compose UI 壳层
     ├── ui        home / topic / write / search / node / member / notification
     │             / rank / block / proxy / login / profile
+    │             / mynodes / mytopics / myfollowing / hotest / recent / navnodes
     ├── settings  主题模式等本地设置
     └── theme     浅色/深色主题
 ```
@@ -117,6 +118,8 @@ Cookie 持久化在 `v2ex_cookies` prefs：版本前缀 `v2` + 每行一个 cook
 | `blocks` | 屏蔽规则：标题关键词 + 节点黑名单 |
 | `topic_draft` | 发帖草稿自动保存 |
 | `home_tabs` | 首页板块自定义列表与选中项（JSON） |
+| `recent_topics` | 最近浏览：服务端列表与本机浏览记录（JSON，按 id 合并去重） |
+| `nav_nodes` | 节点导航分组（JSON，首页 Curated Nodes 区块解析更新） |
 | `domain` | 自定义站点域名（底层保留，暂无 UI 入口） |
 
 ## 已迁移的功能（第六轮）
@@ -136,6 +139,19 @@ Cookie 持久化在 `v2ex_cookies` prefs：版本前缀 `v2` + 每行一个 cook
 | 帖子详情改版 | 头部改「用户名 + 节点 chip / 时间 · 点击」两行 + 更多菜单（分享/忽略）；底部操作条改投票胶囊（顶/踩）+ 回顶/感谢(心)/收藏(星)/回复数(气泡)/作者头像，感谢收藏激活实时着色 |
 | 评论输入面板 | 回复气泡打开贴底圆角覆盖面板：输入框 + 「+ Base64」（选中文本替换为 Base64 串）+「图片」（Imgur 上传插直链）+「发送」 |
 | 创作新主题改版 | 节点字段改只读框打开节点选择器（`/api/nodes/all.json` 全量 + 本地过滤）；正文格式单选「V2EX 原生格式 / Markdown」随草稿保存；发布按钮全圆大按钮 |
+
+## 已迁移的功能（第八轮）
+
+| 功能 | 说明 |
+|---|---|
+| 「我的」页改版 | 改 V2Fun 图标菜单（56dp 行：24dp 图标 + 17sp 中等字重标签）：登录态显示 节点收藏 / 主题收藏 / 特别关注 / 未读提醒（带未读数角标），通用显示 历史最热 / 最近浏览 / 节点导航 / 社区排行 / 屏蔽规则 / 网络代理；用户信息卡加「个人主页 ›」入口；「消息通知」改名「未读提醒」 |
+| 节点收藏 | `/my/nodes` 收藏节点：解析节点名后对齐全量节点表取标题与头像，四列网格（48dp 头像 + 标题），点击进节点页；空态「目前还没有收藏节点」 |
+| 主题收藏 | `/my/topics` 收藏帖子分页列表（屏蔽规则过滤），点击进帖子详情 |
+| 特别关注 | `/my/following` 关注流分页 + 「我关注的人」列表；顶部 Tab 行（全部关注 + 各关注对象，带 20dp 小头像）左右滑动切换；成员 Tab 列表隐藏作者头像 |
+| 历史最热 | v2exday.com 按日接口：顶栏「‹ 日期 ›」换日（日期文字可点按弹日期选择器，范围 2018-08-05 ~ 昨天），内容区昨天/今天/明天三页滑动换日；列表项「节点 chip + 作者 / 标题」 |
+| 最近浏览 | 本机记录合并：服务端首页 `#my-recent-topics` 区块（登录态响应钩子更新）+ 应用内打开帖子记录（置顶去重、上限 200）；支持标题搜索与清除（带确认） |
+| 节点导航 | 左侧分组栏 + 右侧三列节点网格；分组来自首页「Curated Nodes」区块解析并持久化（登录态页面通常无该区块，此时仅显示「全部节点」） |
+| 响应钩子 | 解析页面时顺带刷新最近浏览列表与节点导航分组（与 V2Fun 响应拦截器的 updateRecentTopics / updateNavNodes 一致） |
 
 ## 尚未迁移（后续迭代）
 
