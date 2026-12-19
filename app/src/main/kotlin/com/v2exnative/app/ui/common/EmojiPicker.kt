@@ -9,15 +9,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.Canvas
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -108,50 +112,50 @@ fun SmileyIcon(modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorS
     }
 }
 
-/** 表情面板：纵向滚动分类网格（按面板宽度算列数逐行铺满）；调用方约束高度 */
+/** 表情面板：纵向滚动分类网格（按实测宽度算列数逐行铺满）；调用方约束高度 */
 @Composable
 fun EmojiPickerPanel(onInsert: (String) -> Unit, modifier: Modifier = Modifier) {
+    val density = LocalDensity.current
+    // 实测面板宽度（px）：换算 dp 后按单元格占宽算每行列数，网格逐行铺满不裁切
+    var widthPx by remember { mutableStateOf(0f) }
+    val cols =
+        if (widthPx > 0f) (widthPx / density.density / 40f).toInt().coerceAtLeast(1) else 1
+
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()),
+        modifier = modifier.verticalScroll(rememberScrollState())
+            .onGloballyPositioned { widthPx = it.size.width.toFloat() },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         SectionTitle("经典")
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            // 单元格 30dp + 间距 10dp = 40dp：按可用宽度算每行列数，网格铺满不挤左侧
-            val cols = (maxWidth / 40.dp).toInt().coerceAtLeast(1)
-            classicEmoticons.chunked(cols).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { (name, url) ->
-                        AsyncImage(
-                            model = url,
-                            contentDescription = name,
-                            modifier =
-                                Modifier.size(30.dp)
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .clickable { onInsert(name) },
-                        )
-                    }
+        classicEmoticons.chunked(cols).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { (name, url) ->
+                    AsyncImage(
+                        model = url,
+                        contentDescription = name,
+                        modifier =
+                            Modifier.size(30.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .clickable { onInsert(name) },
+                    )
                 }
             }
         }
         emojiGroups.forEach { (title, emojis) ->
             SectionTitle(title)
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                // 表情单元格固定 40dp 宽（24sp 字符居中）：按宽度算列数铺满
-                val cols = (maxWidth / 40.dp).toInt().coerceAtLeast(1)
-                emojis.chunked(cols).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { emoji ->
-                            Box(
-                                modifier = Modifier.size(40.dp, 36.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = emoji,
-                                    fontSize = 24.sp,
-                                    modifier = Modifier.clickable { onInsert(emoji) },
-                                )
-                            }
+            // 表情单元格 30dp 宽（24sp 字符居中）+ 间距 10dp：与经典格同占宽，同列数分块
+            emojis.chunked(cols).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { emoji ->
+                        Box(
+                            modifier = Modifier.size(30.dp, 36.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = emoji,
+                                fontSize = 24.sp,
+                                modifier = Modifier.clickable { onInsert(emoji) },
+                            )
                         }
                     }
                 }
