@@ -4,6 +4,15 @@
 
 ---
 
+### 2026-12-19 14:05 · `b295975` fix: 我的页金银铜币计数展示: 取自 /balance 当前账户余额, 修会话探测主线程网络与余额覆盖
+
+- 现象：「我的」页金/银/铜恒为 0。
+- 原因 1：登录态首页 Rightbar 已不含余额区，金/银/铜币只存在于 /balance 页「当前账户余额」区（同页 Referral 盒子也有 balance_area 且只含部分币，优先取带 bigger 类的主余额区）。
+- 原因 2：resumeSession 的 probeHome/resumeOnce 在 Main 分发器同步执行 OkHttp execute()，NetworkOnMainThreadException 被 catch 吞掉、恒判「未登录」，余额刷新从未触发（登录态实际由后续 feed 响应钩子补上）。
+- 原因 3：handleHtml 每次 HTML 响应都 parseProfile（余额解析为 null），会把已刷新的余额覆盖回空；ProfileStore.update 在新解析余额全 null 时保留现有余额。
+- 变更：新增 `MemberParser.parseCurrentBalance`、`ProfileStore.updateBalance`/update 合并；`V2exClient.refreshBalance`（resumeSession/登录/2FA 成功后调用）；签到顺带刷新余额；probeHome/resumeOnce 移入 Dispatchers.IO。
+- 真机验证：「我的」页显示 金 2 / 银 1 / 铜 28（与 /balance 当前账户余额一致）；单测 20 个全过（新增主余额区不受 Referral balance_area 干扰用例）。
+
 ### 2026-12-19 13:55 · `9e853b5` fix: 底栏计数角标遮挡图标: surface 底色矩形盖掉图标右上四分之一, 改右侧上标计数
 
 - 现象：详情页底栏爱心/星星/气泡图标只画出局部（爱心缺右瓣、星星缺右角、气泡只剩左缘），无角标的回顶图标正常。
