@@ -142,6 +142,9 @@ sdk.dir=<Android SDK 路径>
 # 构建 Debug APK
 ./gradlew :app:assembleDebug
 
+# 构建 Release APK（debug 签名：与调试包同签名，可直接覆盖安装）
+./gradlew :app:assembleRelease
+
 # 运行解析器单元测试
 ./gradlew :core:data:testDebugUnitTest
 ```

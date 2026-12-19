@@ -29,6 +29,7 @@
 - 测试截图不留在手机上：一律 `adb exec-out screencap -p` 流式落到 PC 工作目录（tmp/）；
   抓动画中间帧需设备端 `screencap -p /sdcard/…` 时，pull 后立即 `adb shell rm` 删除设备文件。
 - debug 包可 `run-as com.v2exnative cat shared_prefs/…` 直接读本地状态排查。
+- release 构建用 debug 签名（与已装调试包同签名，可直接覆盖安装）；release APK 推送到手机 `/sdcard/Download/` 供手动安装。
 - 验证码与 2FA 验证码在手机上手动输入（adb 输入丢大小写）；避免盲目重试验证码提交（V2EX 按 IP 限速登录）。
 
 ## 功能范围
