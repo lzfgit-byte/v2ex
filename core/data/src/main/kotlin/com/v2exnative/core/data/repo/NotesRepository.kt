@@ -99,9 +99,24 @@ class NotesRepository(private val client: V2exClient) {
         }
 
     /** 草稿同步到记事本：已有对应条目则更新、否则新建；草稿固定归内置草稿文件夹 */
-    suspend fun upsertDraftNote(draft: Draft): Boolean {
-        val noteId = runCatching { findNoteIdByDraftId(draft.id) }.getOrNull()
-        return save(noteId ?: 0L, DraftNoteFormat.serialize(draft), ensureDraftFolderId())
+    suspend fun upsertDraftNote(draft: Draft): Boolean = upsertDraftNoteTo(draft, null)
+
+    /** 显式指定目标条目同步（null=按内嵌草稿id 查找、无则新建）；文件夹缺失自动新建 */
+    suspend fun upsertDraftNoteTo(draft: Draft, noteId: Long?): Boolean {
+        val target = noteId ?: findNoteIdByDraftId(draft.id)
+        return save(target ?: 0L, DraftNoteFormat.serialize(draft), ensureDraftFolderId())
+    }
+
+    /** 按标题查记事本草稿条目（根 + 各文件夹视图）；排除同草稿id（自身更新不算重复） */
+    suspend fun findDraftNoteIdByTitle(title: String, excludeDraftId: Long): Long? {
+        val trimmed = title.trim()
+        if (trimmed.isEmpty()) return null
+        for (noteId in draftCandidateIds()) {
+            val parsed = runCatching { DraftNoteFormat.parse(editorContent(noteId)) }.getOrNull()
+            if (parsed == null || parsed.id == excludeDraftId) continue
+            if (parsed.title.trim() == trimmed) return noteId
+        }
+        return null
     }
 
     /** 删除草稿对应的记事条目 */

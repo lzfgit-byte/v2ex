@@ -200,12 +200,57 @@ class WriteViewModel(
         }
     }
 
-    /** 显式存为草稿：首次新建条目、二次编辑更新该条目；成功后 UI 提示并留在编辑页 */
+    /** 存为草稿的记事本同步：标题重复待确认（null=无重复） */
+    data class PendingDup(val noteId: Long, val title: String)
+
+    private val _pendingDup = MutableStateFlow<PendingDup?>(null)
+    val pendingDup: StateFlow<PendingDup?> = _pendingDup.asStateFlow()
+
+    /** 同步结果提示（新建/更新记事本草稿） */
+    private val _notice = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val notice: SharedFlow<String> = _notice.asSharedFlow()
+
+    /**
+     * 显式存为草稿：先落本机；记事本同步校验——草稿文件夹缺失自动新建，
+     * 标题重复弹确认（更新既有 / 新建），不重复直接新建到记事本。
+     */
     fun saveDraft() {
         if (editing) return
         val id = currentDraftId ?: System.currentTimeMillis()
         currentDraftId = id
-        store.save(currentDraft())
+        val draft = currentDraft()
+        store.save(draft, sync = false)
+        viewModelScope.launch {
+            val dup =
+                runCatching {
+                        V2ex.notesRepository.findDraftNoteIdByTitle(draft.title, draft.id)
+                    }
+                    .getOrNull()
+            if (dup == null) {
+                val ok =
+                    runCatching { V2ex.notesRepository.upsertDraftNoteTo(draft, null) }.getOrDefault(false)
+                _notice.tryEmit(if (ok) "已存为草稿并同步到记事本" else "已存为草稿；记事本同步失败")
+            } else {
+                _pendingDup.value = PendingDup(noteId = dup, title = draft.title)
+            }
+        }
+    }
+
+    /** 标题重复确认：update=true 更新既有记事条目、false 新建条目 */
+    fun resolveDuplicate(update: Boolean) {
+        val dup = _pendingDup.value ?: return
+        _pendingDup.value = null
+        val draft = currentDraft()
+        viewModelScope.launch {
+            val ok =
+                runCatching { V2ex.notesRepository.upsertDraftNoteTo(draft, if (update) dup.noteId else null) }
+                    .getOrDefault(false)
+            _notice.tryEmit(
+                if (!ok) "记事本同步失败"
+                else if (update) "已更新记事本中的同名草稿"
+                else "已在记事本新建草稿条目"
+            )
+        }
     }
 
     /** 已存草稿的改动自动续存（新帖未存前不落盘） */

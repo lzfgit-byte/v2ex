@@ -58,14 +58,15 @@ class DraftStore(context: Context) {
             .orEmpty()
     }
 
-    /** 保存/更新一条草稿（新在前，超上限丢最旧） */
-    fun save(draft: Draft) {
+    /** 保存/更新一条草稿（新在前，超上限丢最旧）；sync=false 仅落本机（显式存草稿走自有同步流程） */
+    fun save(draft: Draft, sync: Boolean = true) {
         val updated =
             ((_items.value.filter { it.id != draft.id } + listOf(draft)))
                 .sortedByDescending { it.id }
                 .take(MAX_ITEMS)
         _items.value = updated
         persist(updated)
+        if (!sync) return
         // 同步记事本：逐键自动续存防抖合并（停笔 SYNC_DEBOUNCE_MS 后单次上行）
         syncJob?.cancel()
         syncJob =

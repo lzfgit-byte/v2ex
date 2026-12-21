@@ -104,6 +104,28 @@ fun WriteScreen(
         }
     }
 
+    // 草稿同步结果提示（新建/更新记事本草稿、失败）
+    LaunchedEffect(Unit) {
+        viewModel.notice.collect { message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val pendingDup by viewModel.pendingDup.collectAsState()
+
+    // 存为草稿标题重复确认：更新既有记事本草稿 / 另新建一条
+    pendingDup?.let { dup ->
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("草稿已存在") },
+            text = { Text("记事本中已有同标题草稿「${dup.title}」，是否更新该条目？选「新建」则另建一条。") },
+            confirmButton = {
+                TextButton(onClick = { viewModel.resolveDuplicate(true) }) { Text("更新") }
+            },
+            dismissButton = { TextButton(onClick = { viewModel.resolveDuplicate(false) }) { Text("新建") } },
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -122,11 +144,7 @@ fun WriteScreen(
                             color = MaterialTheme.colorScheme.primary,
                             modifier =
                                 Modifier.padding(horizontal = 12.dp)
-                                    .clickable {
-                                        viewModel.saveDraft()
-                                        Toast.makeText(context, "已存为草稿", Toast.LENGTH_SHORT)
-                                            .show()
-                                    },
+                                    .clickable { viewModel.saveDraft() },
                         )
                     }
                 },
