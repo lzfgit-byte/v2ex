@@ -4,6 +4,11 @@
 
 ---
 
+### 2026-12-21 18:57 · `6d5d450` chore: 版本号递增 0.1.1, 我的页版本读 BuildConfig
+
+- versionCode 1→2、versionName 0.1.0→0.1.1；开 buildConfig，「我的」页脚版本由写死 0.1.0 改读
+  `BuildConfig.VERSION_NAME` 随打包自动；rules.md 新增约定：每次打包递增版本号、包文件名带版本号。
+
 ### 2026-12-21 18:55 · `f7e40ae` chore: release 包构建并推送下载目录
 
 - 基于 `f7e40ae`（含今日全部修复）构建 `v2ex-native-v0.1.0-release.apk`（约 12 MB）推送手机
