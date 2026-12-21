@@ -4,6 +4,12 @@
 
 ---
 
+### 2026-12-21 23:16 · `1edc1ff` chore: 发布 GitHub Release v0.1.33 并上传 release 包
+
+- 用户明确要求下创建 GitHub Release `v0.1.33`，上传基于 `1edc1ff` 构建的
+  `v2ex-native-v0.1.33-release.apk`（12,504,404 字节）为附件；
+  发布页 https://github.com/lzfgit-byte/v2ex/releases/tag/v0.1.33 。
+
 ### 2026-12-21 23:06 · `1edc1ff` chore: 版本号递增 0.1.33/code 34, release 包推送下载目录
 
 - versionCode 33→34、versionName 0.1.32→0.1.33；重打 `v2ex-native-v0.1.33-release.apk`（约 12 MB），
