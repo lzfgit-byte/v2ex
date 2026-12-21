@@ -2,19 +2,36 @@ package com.v2exnative.core.data
 
 import android.content.Context
 import com.v2exnative.core.model.Draft
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
  * 主题草稿（本机持久化）：创作页显式「存为草稿」保存、编辑已存草稿时自动续存；
  * 草稿列表支持一键发送与二次编辑。新在前，超上限丢最旧。
+ * 草稿同步到记事本（[attachSync] 注入）：保存防抖合并为一次上行，删除即时上行。
  */
 class DraftStore(context: Context) {
 
     private val prefs = context.getSharedPreferences("topic_drafts", Context.MODE_PRIVATE)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var syncJob: Job? = null
+    private var syncUpsert: (suspend (Draft) -> Unit)? = null
+    private var syncRemove: (suspend (Long) -> Unit)? = null
+
+    /** 注入记事本同步回调（V2ex 初始化时在仓储就绪后调用） */
+    fun attachSync(upsert: suspend (Draft) -> Unit, remove: suspend (Long) -> Unit) {
+        syncUpsert = upsert
+        syncRemove = remove
+    }
 
     private val _items = MutableStateFlow(load())
     val items: StateFlow<List<Draft>> = _items.asStateFlow()
@@ -49,12 +66,20 @@ class DraftStore(context: Context) {
                 .take(MAX_ITEMS)
         _items.value = updated
         persist(updated)
+        // 同步记事本：逐键自动续存防抖合并（停笔 SYNC_DEBOUNCE_MS 后单次上行）
+        syncJob?.cancel()
+        syncJob =
+            scope.launch {
+                delay(SYNC_DEBOUNCE_MS)
+                runCatching { syncUpsert?.invoke(draft) }
+            }
     }
 
     fun remove(id: Long) {
         val updated = _items.value.filter { it.id != id }
         _items.value = updated
         persist(updated)
+        scope.launch { runCatching { syncRemove?.invoke(id) } }
     }
 
     fun get(id: Long): Draft? = _items.value.firstOrNull { it.id == id }
@@ -79,5 +104,6 @@ class DraftStore(context: Context) {
 
     private companion object {
         const val MAX_ITEMS = 50
+        const val SYNC_DEBOUNCE_MS = 1500L
     }
 }

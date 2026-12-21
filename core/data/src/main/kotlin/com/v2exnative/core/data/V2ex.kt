@@ -41,6 +41,7 @@ object V2ex {
     lateinit var navNodesStore: NavNodesStore
     lateinit var imgurUploadStore: ImgurUploadStore
     lateinit var draftStore: DraftStore
+    lateinit var noteFolderStore: NoteFolderStore
     lateinit var notesRepository: NotesRepository
         private set
     lateinit var tagRepository: TagRepository
@@ -96,6 +97,12 @@ object V2ex {
             balanceRepository = BalanceRepository(client)
             notesRepository = NotesRepository(client)
             tagRepository = TagRepository(client)
+            noteFolderStore = NoteFolderStore(appContext)
+            // 草稿 ↔ 记事本同步：保存防抖上行、删除即时上行
+            draftStore.attachSync(
+                upsert = { draft -> notesRepository.upsertDraftNote(draft) },
+                remove = { id -> notesRepository.removeDraftNote(id) },
+            )
             initialized = true
         }
     }

@@ -7,6 +7,7 @@ import com.v2exnative.core.data.parse.MyParser
 import org.jsoup.Jsoup
 import org.junit.jupiter.api.Assumptions
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.File
@@ -409,6 +410,37 @@ class ParserTest {
         assertEquals(
             mapOf("alice" to listOf("好人")),
             com.v2exnative.core.data.parse.TagParser.parseNoteContent(content),
+        )
+    }
+
+    @Test
+    fun `draft note format round trips with node info`() {
+        val draft =
+            com.v2exnative.core.model.Draft(
+                id = 1766340000000L,
+                title = "v2ex安卓原生客户端",
+                nodeName = "create",
+                nodeTitle = "分享创造",
+                content = "第一行\n第二行带: 冒号与 / 斜杠\n\n空行后继续\n--正文-- 只是普通文本行",
+                syntax = "markdown",
+                savedAt = "2026-12-21 22:20",
+            )
+        val content = com.v2exnative.core.data.parse.DraftNoteFormat.serialize(draft)
+
+        assertTrue(content.startsWith("--草稿--"))
+        // 节点信息结构化保留
+        assertTrue(content.contains("节点: create"))
+        assertTrue(content.contains("节点名: 分享创造"))
+        assertEquals(draft, com.v2exnative.core.data.parse.DraftNoteFormat.parse(content))
+    }
+
+    @Test
+    fun `draft note parse rejects non draft and incomplete content`() {
+        assertNull(com.v2exnative.core.data.parse.DraftNoteFormat.parse("--用户标签--{}"))
+        assertNull(com.v2exnative.core.data.parse.DraftNoteFormat.parse("普通记事内容"))
+        // 有标记缺草稿id：不完整
+        assertNull(
+            com.v2exnative.core.data.parse.DraftNoteFormat.parse("--草稿--\n标题: x\n--正文--\ny")
         )
     }
 
