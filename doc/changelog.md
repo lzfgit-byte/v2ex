@@ -4,6 +4,20 @@
 
 ---
 
+### 2026-12-21 21:27 · `a6df8ef` chore: 0.1.21 release 包重打并推送下载目录
+
+- 基于 `a6df8ef` 重打 `v2ex-native-v0.1.21-release.apk`（约 12 MB），aapt2 校验 versionCode=22 /
+  versionName=0.1.21；平板覆盖安装调试真机验证；推送手机 `/sdcard/Download/` 与 PC 下载目录，
+  移除旧包。
+
+### 2026-12-21 21:24 · `69bd974` feat: 同名站点链接应用内打开, 绝对地址归一为站内路径并补 /member/ 路由
+
+- 正文/回复/附言/搜索/通知链接此前仅相对路径走站内导航：同名绝对地址（www/edge/自定义域名）
+  保留 URLSpan 交浏览器，附言卡更未接链接回调；现渲染层将同名绝对地址归一为站内路径走应用内
+  路由（`/t/` 详情、`/go/` 节点、`/member/` 用户主页），HtmlText 缺省回调经 NavHostHolder 兜底，
+  各屏未显式接回调处同样生效。
+- 真机验证：附言内 `https://www.v2ex.com/t/1264966` 点按应用内进入 1264966 详情，不再跳浏览器。
+
 ### 2026-12-21 21:16 · `f23b954` docs: README 开头致谢 V2Next/V2Fun, 入库真机截图作预览展示
 
 - README 开头加「致谢」：感谢 [V2Next](https://github.com/zyronon/V2Next)（交互与功能约定参照）与
