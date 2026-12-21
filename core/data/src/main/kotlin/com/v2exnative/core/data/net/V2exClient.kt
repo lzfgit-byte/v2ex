@@ -372,10 +372,13 @@ class V2exClient(
     private fun handleHtml(body: String, baseUri: String = "", throwOnProblem: Boolean = true): Document {
         val document = Jsoup.parse(body, baseUri)
 
-        // 站点 problem 区块视为业务错误（与 V2Fun 的响应拦截器一致）
+        // 站点 problem 区块视为业务错误（与 V2Fun 的响应拦截器一致）；
+        // 嵌套层级因页面而异（创作页报错重渲染为 #Main > div.box > div.box > form > div.problem），
+        // 子选择器会漏掉、真实原因被吞成通用错误，故用后代选择器兜全
         if (throwOnProblem) {
             val problem =
-                document.selectFirst("#Main > div.box > div.problem > ul > li")?.text()?.trim()
+                document.selectFirst("#Main .problem ul li")?.text()?.trim()
+                    ?: document.selectFirst(".problem ul li")?.text()?.trim()
             if (!problem.isNullOrEmpty()) {
                 throw V2exBizError(problem)
             }
