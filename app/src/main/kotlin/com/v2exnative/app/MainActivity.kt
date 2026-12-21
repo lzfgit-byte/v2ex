@@ -5,9 +5,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.lifecycle.lifecycleScope
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.toArgb
 import com.v2exnative.app.settings.SettingsRepository
 import com.v2exnative.app.settings.ThemeMode
 import com.v2exnative.app.theme.V2exNativeTheme
@@ -35,6 +38,12 @@ class MainActivity : ComponentActivity() {
                     ThemeMode.DARK -> true
                 }
             V2exNativeTheme(darkTheme = darkTheme) {
+                // 状态栏颜色跟随主题背景（亮白/暗 #262626）：主题未设 statusBarColor
+                // 时继承系统 Material Light 默认灰，与白色内容不齐
+                val backgroundColor = MaterialTheme.colorScheme.background
+                LaunchedEffect(darkTheme) {
+                    window.statusBarColor = backgroundColor.toArgb()
+                }
                 V2exNativeApp(settingsRepository)
             }
         }
