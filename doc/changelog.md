@@ -4,6 +4,19 @@
 
 ---
 
+### 2026-12-21 20:59 · `a52004b` chore: 0.1.19 release 包重打并推送下载目录
+
+- 基于 `a52004b` 重打 `v2ex-native-v0.1.19-release.apk`（约 12 MB），aapt2 校验 versionCode=20 /
+  versionName=0.1.19；平板覆盖安装调试真机验证；推送手机 `/sdcard/Download/` 与 PC 下载目录，
+  移除旧包。
+
+### 2026-12-21 20:57 · `35ff9e3` fix: 用户标签 chip 尺寸与 OP 徽章统一, 固定物理大小不随系统字号放大
+
+- 标签 chip 原 11sp + 2dp 垂直 padding 随系统字号放大，放大字号设备上明显大于详情页 OP 徽章；
+  现与徽章同规格：10sp / 12sp lineHeight + fontScale 补偿 + 1dp 垂直 padding，详情头部、回复行、
+  用户主页三处统一生效。
+- 真机验证：用户人工确认同行标签 chip 与 OP 徽章尺寸一致。
+
 ### 2026-12-21 20:51 · `933bd8c` chore: 0.1.18 release 包重打并推送下载目录
 
 - 基于 `933bd8c` 重打 `v2ex-native-v0.1.18-release.apk`（约 12 MB），aapt2 校验 versionCode=19 /
