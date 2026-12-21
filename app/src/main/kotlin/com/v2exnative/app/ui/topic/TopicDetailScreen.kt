@@ -73,6 +73,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -874,6 +877,8 @@ private fun ReplyItem(
 ) {
     val indent = (16 + depth.coerceAtMost(3) * 14).dp
     var confirmThank by remember { mutableStateOf(false) }
+    // 引导线颜色在 Composable 作用域取出（drawBehind lambda 内不可读 MaterialTheme）
+    val guideLineColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
     Row(
         modifier =
             Modifier.fillMaxWidth()
@@ -882,6 +887,19 @@ private fun ReplyItem(
                         Modifier.background(
                             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                         )
+                    else Modifier
+                )
+                // 楼中楼前置引导线：贯穿整行高度（含上下 padding，行间分割线穿过不断裂）的纵向细线，
+                // 位于头像左侧缩进处，标记子回复的层级归属
+                .then(
+                    if (depth > 0)
+                        Modifier.drawBehind {
+                            drawRect(
+                                color = guideLineColor,
+                                topLeft = Offset(indent.toPx() - 10.dp.toPx(), 0f),
+                                size = Size(2.dp.toPx(), size.height),
+                            )
+                        }
                     else Modifier
                 )
                 .padding(start = indent, end = 16.dp, top = 10.dp, bottom = 10.dp),
