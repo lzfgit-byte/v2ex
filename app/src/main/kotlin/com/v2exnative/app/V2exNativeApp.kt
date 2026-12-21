@@ -48,6 +48,7 @@ import androidx.navigation.compose.rememberNavController
 import com.v2exnative.app.settings.SettingsRepository
 import com.v2exnative.app.ui.audit.AuditDetailScreen
 import com.v2exnative.app.ui.audit.AuditScreen
+import com.v2exnative.app.ui.common.NavHostHolder
 import com.v2exnative.app.ui.common.RedDot
 import com.v2exnative.app.ui.home.HomeScreen
 import com.v2exnative.app.ui.hometabs.SortTabsScreen
@@ -200,6 +201,8 @@ fun deepLinkRoute(uri: Uri): String? {
 @Composable
 fun V2exNativeApp(settingsRepository: SettingsRepository) {
     val navController = rememberNavController()
+    // 供公共组件（HtmlText 等）缺省应用内路由
+    NavHostHolder.current = navController
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 

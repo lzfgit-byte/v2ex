@@ -102,9 +102,13 @@ fun HtmlText(
     fontSize: TextUnit = 14.sp,
     textColor: Color = Color.Unspecified,
     linkColor: Color = MaterialTheme.colorScheme.primary,
-    onInternalLinkClick: (String) -> Unit = {},
+    onInternalLinkClick: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    // 缺省站内路由：同名地址进对应屏、外链交浏览器；调用方可覆盖
+    val linkClick: (String) -> Unit =
+        onInternalLinkClick
+            ?: { href -> NavHostHolder.current?.let { handleInternalLink(href, it, context) } }
     // 占位图跟字一样大（随字号缩放）：加载完成前不再占整块空白
     val imageGetter =
         remember(context, fontSize) {
@@ -123,7 +127,7 @@ fun HtmlText(
                         context,
                         renderedHtml,
                         linkColor.toAndroidColor(),
-                        onInternalLinkClick,
+                        linkClick,
                         onImageClick = { url ->
                             val resolved = imageGetter.resolveSource(url)
                             val urls = imageGetter.extractUrls(renderedHtml).map(imageGetter::resolveSource)
@@ -402,6 +406,11 @@ private object ImageLoader {
     }
 }
 
+/** 当前导航控制器：V2exNativeApp 组合时赋值（同 DeepLinkHolder 模式），供公共组件缺省应用内路由 */
+object NavHostHolder {
+    var current: NavController? = null
+}
+
 /** 把站内相对链接转成应用内导航，其余交给浏览器 */
 fun handleInternalLink(href: String, navController: NavController, context: Context) {
     when {
@@ -413,9 +422,26 @@ fun handleInternalLink(href: String, navController: NavController, context: Cont
             val name = href.removePrefix("/go/").trim()
             if (name.isNotEmpty()) navController.navigate("node/$name")
         }
+        href.startsWith("/member/") -> {
+            val name = href.removePrefix("/member/").trim()
+            if (name.isNotEmpty()) navController.navigate("member/$name")
+        }
         else -> openExternal(context, href)
     }
 }
+
+/** 同名站点的绝对地址（默认 www / 登录边缘 / 自定义域名）取站内路径；其余返回 null 交浏览器 */
+fun sitePathOf(url: String): String? =
+    runCatching {
+        val uri = java.net.URI(url)
+        if (uri.scheme != "http" && uri.scheme != "https") return@runCatching null
+        val siteHosts =
+            setOf("www.v2ex.com", "edge.v2ex.com", java.net.URI(V2ex.client.baseUrl).host)
+        if (uri.host !in siteHosts) return@runCatching null
+        val path = uri.path.orEmpty()
+        if (path.length <= 1) return@runCatching null // 站点首页等无对应屏的地址仍交浏览器
+        path
+    }.getOrNull()
 
 fun openExternal(context: Context, url: String) {
     val resolved = if (url.startsWith("/")) V2ex.client.resolveUrl(url) else url
@@ -467,11 +493,13 @@ object HtmlRenderer {
                 continue
             }
             val url = span.url
-            if (!url.startsWith("/")) continue // 外链保留 URLSpan，由浏览器打开
+            // 相对路径直接站内；同名绝对地址（www/edge/自定义域名）归一为站内路径；其余外链保留 URLSpan 交浏览器
+            val internal = if (url.startsWith("/")) url else sitePathOf(url)
+            if (internal == null) continue
             val clickable =
                 object : ClickableSpan() {
                     override fun onClick(widget: View) {
-                        onInternalLinkClick(url)
+                        onInternalLinkClick(internal)
                     }
 
                     override fun updateDrawState(ds: TextPaint) {
