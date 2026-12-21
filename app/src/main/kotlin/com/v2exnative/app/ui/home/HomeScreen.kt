@@ -38,6 +38,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -46,6 +48,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -294,13 +298,35 @@ private fun SearchRow(
     }
 }
 
-/** 板块 Tab 行：横向文字 Tab + 选中指示条 + 行尾菜单入口 */
+/** 板块 Tab 行：横向文字 Tab + 选中指示条 + 行尾菜单入口；选中变化（含左右滑动翻页）自动滚动到可视区 */
 @Composable
 private fun TabRow(
     uiState: HomeUiState,
     onSelect: (String) -> Unit,
     onMenu: () -> Unit,
 ) {
+    val scrollState = rememberScrollState()
+    val density = LocalDensity.current
+    // 记录各 Tab 宽与滚动视口宽，计算选中 Tab 进入可视区的最小滚动偏移
+    val tabWidths = remember { mutableStateMapOf<Int, Int>() }
+    var viewportWidth by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(uiState.selectedKey) {
+        val index = uiState.tabs.indexOfFirst { it.key == uiState.selectedKey }
+        if (index < 0 || viewportWidth == 0) return@LaunchedEffect
+        var start = (16.dp.value * density.density).toInt()
+        for (i in 0 until index) start += tabWidths[i] ?: 0
+        val end = start + (tabWidths[index] ?: 0)
+        val current = scrollState.value
+        val target =
+            when {
+                start < current -> start
+                end > current + viewportWidth -> end - viewportWidth
+                else -> current
+            }
+        if (target != current) scrollState.animateScrollTo(target)
+    }
+
     Row(
         modifier =
             Modifier.fillMaxWidth()
@@ -308,15 +334,21 @@ private fun TabRow(
                 .background(MaterialTheme.colorScheme.surface),
     ) {
         Row(
-            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 16.dp),
+            // 视口宽须在 horizontalScroll 之前测量：之后节点是无限宽的内容节点（量到内容宽）
+            modifier =
+                Modifier.weight(1f)
+                    .onGloballyPositioned { viewportWidth = it.size.width }
+                    .horizontalScroll(scrollState)
+                    .padding(start = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            uiState.tabs.forEach { tab ->
+            uiState.tabs.forEachIndexed { index, tab ->
                 val active = tab.key == uiState.selectedKey
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier =
                         Modifier.clickable { onSelect(tab.key) }
+                            .onGloballyPositioned { tabWidths[index] = it.size.width }
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
                     // 选中板块与未选中明显区分：primary 色半粗 + 指示条；未选中灰 normal 无指示条
