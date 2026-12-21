@@ -32,6 +32,8 @@
 - release 构建用 debug 签名（与已装调试包同签名，可直接覆盖安装）；release APK 推送到手机 `/sdcard/Download/` 供手动安装。
 - **每次打包递增版本号**：versionCode +1、versionName 修订号 +1（如 0.1.0 → 0.1.1）；「我的」页脚版本读
   `BuildConfig.VERSION_NAME` 随打包自动；包文件名带版本号，替换下载目录里旧版本包。
+- **GitHub Release 只在用户明确要求时发布**：打包、推送 APK 到下载目录都不自动创建 Release；
+  未经明确要求不得发布。
 - 验证码与 2FA 验证码在手机上手动输入（adb 输入丢大小写）；避免盲目重试验证码提交（V2EX 按 IP 限速登录）。
 - 测试发帖只向 sandbox 节点（https://www.v2ex.com/go/sandbox）发送主题，不发到其他节点。
 
