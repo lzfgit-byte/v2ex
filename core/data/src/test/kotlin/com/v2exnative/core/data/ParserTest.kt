@@ -453,6 +453,46 @@ class ParserTest {
     }
 
     @Test
+    fun `markdown converter blocks and inline`() {
+        val md =
+            """
+            # 标题
+            普通段落第一行
+            第二行
+            - 列表一
+            - 列表二
+            > 引用
+            **加粗** 与 *斜体* 与 `代码` 与 [链接](https://a.com/x)
+            ```
+            代码行
+            ```
+            """.trimIndent()
+        val html = com.v2exnative.core.data.parse.MarkdownConverter.toHtml(md)
+
+        assertTrue(html.contains("<h1>标题</h1>"))
+        assertTrue(html.contains("<p>普通段落第一行<br/>第二行</p>"))
+        assertTrue(html.contains("<ul><li>列表一</li><li>列表二</li></ul>"))
+        assertTrue(html.contains("<blockquote>引用<br/>"))
+        assertTrue(html.contains("<strong>加粗</strong>"))
+        assertTrue(html.contains("<em>斜体</em>"))
+        assertTrue(html.contains("<code>代码</code>"))
+        assertTrue(html.contains("<a href=\"https://a.com/x\">链接</a>"))
+        assertTrue(html.contains("<pre><code>代码行"))
+    }
+
+    @Test
+    fun `preview pipeline renders native and markdown`() {
+        // 原生格式：转义 + 换行；手打标签按文本展示
+        val native = com.v2exnative.core.data.parse.ContentPreview.render("第一行\n<img>x>", "default")
+        assertTrue(native.contains("第一行<br/>"))
+        assertTrue(native.contains("&lt;img&gt;"))
+        // markdown：图片语法统一转 img 标签（imgur 七位码补全扩展名）
+        val md = com.v2exnative.core.data.parse.ContentPreview.render("看图 ![图](https://imgur.com/FGFnhaO)", "markdown")
+        assertTrue(md.contains("<img"))
+        assertTrue(md.contains("https://imgur.com/FGFnhaO.png"))
+    }
+
+    @Test
     fun `draft note format round trips with node info`() {
         val draft =
             com.v2exnative.core.model.Draft(

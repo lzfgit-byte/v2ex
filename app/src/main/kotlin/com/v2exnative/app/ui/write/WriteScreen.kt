@@ -50,10 +50,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.v2exnative.app.ui.common.FullScreenLoading
+import com.v2exnative.app.ui.common.HtmlText
 import com.v2exnative.app.ui.common.ImageUploadButton
 import com.v2exnative.app.ui.common.NodePickerOverlay
 import com.v2exnative.app.ui.common.PrimaryPillButton
 import com.v2exnative.app.ui.common.vmFactory
+import com.v2exnative.core.data.parse.ContentPreview
 import java.util.Base64
 import kotlin.math.max
 import kotlin.math.min
@@ -72,6 +74,8 @@ fun WriteScreen(
         viewModel(factory = vmFactory { WriteViewModel(context, topicId, draftId) })
     val state by viewModel.uiState.collectAsState()
     var showNodePicker by remember { mutableStateOf(false) }
+    // 正文预览开关：顶栏「预览/编辑」切换，预览按所选语法渲染正文（与正文/回复同一解析链）
+    var previewMode by remember { mutableStateOf(false) }
     // 发布主题二次确认：弹窗确认后才真正提交
     var confirmPublish by remember { mutableStateOf(false) }
     // 正文用 TextFieldValue 承载选区（+ Base64 需要）
@@ -148,6 +152,9 @@ fun WriteScreen(
                     }
                 },
                 actions = {
+                    TextButton(onClick = { previewMode = !previewMode }) {
+                        Text(if (previewMode) "编辑" else "预览")
+                    }
                     // 显式存为草稿：首次新建条目；二次编辑更新该条目（后续改动自动续存）
                     if (!viewModel.editing) {
                         Text(
@@ -250,26 +257,50 @@ fun WriteScreen(
                 }
             }
             Spacer(Modifier.height(6.dp))
-            OutlinedTextField(
-                value = contentValue,
-                onValueChange = {
-                    contentValue = it
-                    viewModel.onContentChange(it.text)
-                },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
-                placeholder = {
-                    Text(
-                        text = "标题如果能够表达完整内容，则正文可以为空",
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                colors =
-                    OutlinedTextFieldDefaults.colors(
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    ),
-            )
+            if (previewMode) {
+                // 预览面板：与正文/回复同一解析链（markdown 转换、图片/base64 处理、表情与链接点击）
+                Box(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .padding(12.dp),
+                ) {
+                    if (contentValue.text.isBlank()) {
+                        Text(
+                            text = "预览：正文为空",
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        HtmlText(
+                            html = ContentPreview.render(contentValue.text, state.syntax),
+                            fontSize = 14.sp,
+                        )
+                    }
+                }
+            } else {
+                OutlinedTextField(
+                    value = contentValue,
+                    onValueChange = {
+                        contentValue = it
+                        viewModel.onContentChange(it.text)
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
+                    placeholder = {
+                        Text(
+                            text = "标题如果能够表达完整内容，则正文可以为空",
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    colors =
+                        OutlinedTextFieldDefaults.colors(
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        ),
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
