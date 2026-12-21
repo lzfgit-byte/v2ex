@@ -4,6 +4,20 @@
 
 ---
 
+### 2026-12-21 21:11 · `c25d13a` chore: 0.1.20 release 包重打并推送下载目录
+
+- 基于 `c25d13a` 重打 `v2ex-native-v0.1.20-release.apk`（约 12 MB），aapt2 校验 versionCode=21 /
+  versionName=0.1.20；平板覆盖安装调试真机验证；推送手机 `/sdcard/Download/` 与 PC 下载目录，
+  移除旧包。
+
+### 2026-12-21 21:09 · `e3e4655` fix: 节点 chip 尺寸与 OP 徽章/用户标签统一, 固定物理大小不随系统字号放大
+
+- 详情头部/列表/历史最热节点 chip 原 12sp + 2dp 垂直 padding 随系统字号放大，放大字号设备上
+  明显大于同行 OP 徽章与用户标签 chip；现统一同规格：10sp / 12sp lineHeight + fontScale 补偿 +
+  1dp 垂直 padding。
+- 真机验证：沙盒测试帖头部「沙盒」节点 chip 与同行用户标签 chip、「+ 标签」入口同尺寸；回复行
+  OP 徽章/标签 chip 保持一致。
+
 ### 2026-12-21 20:59 · `a52004b` chore: 0.1.19 release 包重打并推送下载目录
 
 - 基于 `a52004b` 重打 `v2ex-native-v0.1.19-release.apk`（约 12 MB），aapt2 校验 versionCode=20 /
