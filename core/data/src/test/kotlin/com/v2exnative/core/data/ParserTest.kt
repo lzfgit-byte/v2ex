@@ -375,6 +375,45 @@ class ParserTest {
     }
 
     @Test
+    fun `parse notes list with native folder rows and back row`() {
+        val html =
+            """
+            <div class="note_item"><div class="note_item_info"></div><div class="note_item_icon_folder"></div><div class="note_item_title"><a href="/notes/list/draft" class="black">草稿</a></div></div>
+            <div class="note_item"><div class="note_item_icon_arrow"></div><div class="note_item_title"><a href="/notes">返回上一层</a></div></div>
+            <div class="note_item"><div class="note_item_info">596 字符 &nbsp;·&nbsp; 3 分钟前</div><div class="note_item_icon_note"></div><div class="note_item_title"><a href="/notes/89757" class="black">--草稿--</a></div></div>
+            """.trimIndent()
+
+        val notes = com.v2exnative.core.data.parse.NotesParser.parseNoteList(Jsoup.parse(html))
+
+        assertEquals(2, notes.size)
+        assertEquals(true, notes[0].isFolder)
+        assertEquals("draft", notes[0].folderName)
+        assertEquals("草稿", notes[0].title)
+        assertEquals(89757L, notes[1].id)
+        assertEquals(false, notes[1].isFolder)
+    }
+
+    @Test
+    fun `parse folder select options skips root`() {
+        val html =
+            """
+            <select name="parent_id" id="select_folder" class="super normal button editor_syntax">
+              <option value="0">/</option>
+              <option value="3976" selected="selected">/draft</option>
+              <option value="4102">/archive</option>
+            </select>
+            """.trimIndent()
+
+        val options = com.v2exnative.core.data.parse.NotesParser.parseFolderOptions(Jsoup.parse(html))
+
+        assertEquals(2, options.size)
+        assertEquals(3976L, options[0].id)
+        assertEquals("draft", options[0].name)
+        assertEquals(4102L, options[1].id)
+        assertEquals("archive", options[1].name)
+    }
+
+    @Test
     fun `parse tag note content with prefix and json`() {
         // 站点真实格式：正文 = "--用户标签--" + 单行 JSON（与 V2Next 脚本共用）
         val content = "--用户标签--{\"wweerrgtc\":[\"粉红\"],\"sodulty\":[\"蠢蛋\",\"笨蛋\"]}"

@@ -6,21 +6,52 @@ import com.v2exnative.core.data.parse.NotesParser
 import com.v2exnative.core.model.Draft
 import com.v2exnative.core.model.Note
 
-/** 记事本：服务端 /notes 功能（列表 / 编辑页正文 / 保存 / 删除） */
+/**
+ * 记事本：服务端 /notes 功能（列表 / 文件夹视图 / 新建文件夹 / 编辑页正文 / 保存 / 删除）；
+ * 文件夹为站点原生能力：条目归属由 parent_id 决定（新建页文件夹下拉 value 为文件夹 id）。
+ */
 class NotesRepository(private val client: V2exClient) {
 
+    /** 根列表：文件夹行 + 条目行 */
     suspend fun list(): List<Note> = NotesParser.parseNoteList(client.getDocument("/notes"))
 
-    /** 编辑页正文；新建（id <= 0）为空串 */
-    suspend fun editorContent(id: Long): String =
-        if (id <= 0) "" else NotesParser.parseEditorContent(client.getDocument("/notes/edit/$id")).orEmpty()
+    /** 文件夹视图列表（/notes/list/{name}）：该文件夹内条目 */
+    suspend fun listFolder(folder: String): List<Note> =
+        NotesParser.parseNoteList(client.getDocument("/notes/list/$folder"))
 
-    /** 保存：id > 0 编辑、否则新建；语法默认纯文本 */
-    suspend fun save(id: Long, content: String): Boolean =
+    /** 文件夹下拉选项（/notes/new 页 select#select_folder，不含根） */
+    suspend fun folderOptions(): List<com.v2exnative.core.model.FolderOption> =
+        NotesParser.parseFolderOptions(client.getDocument("/notes/new"))
+
+    /** 新建文件夹（URL 名半角 a-Z0-9.-_、标题可中文）：once 取自 mkdir 页隐藏域 */
+    suspend fun mkdir(name: String, title: String, description: String): Boolean {
+        val once =
+            runCatching {
+                    client.getDocument("/notes/mkdir")
+                        .selectFirst("input[name=once]")
+                        ?.attr("value")
+                        .orEmpty()
+                }
+                .getOrDefault("")
+        return runCatching {
+                client.postForm(
+                    "/notes/mkdir",
+                    mapOf("name" to name, "title" to title, "description" to description, "once" to once),
+                )
+            }
+            .isSuccess
+    }
+
+    /** 保存：id > 0 编辑、否则新建；parentId 为归属文件夹（null/0=根），编辑携带即移动归属 */
+    suspend fun save(id: Long, content: String, parentId: Long? = null): Boolean =
         runCatching {
                 client.postForm(
                     if (id > 0) "/notes/edit/$id" else "/notes/new",
-                    mapOf("content" to content, "syntax" to "0"),
+                    mapOf(
+                        "content" to content,
+                        "syntax" to "0",
+                        "parent_id" to (parentId ?: 0L).toString(),
+                    ),
                 )
             }
             .isSuccess
@@ -35,7 +66,7 @@ class NotesRepository(private val client: V2exClient) {
     /** 草稿对应记事条目 id：按条目正文内嵌草稿id 匹配（列表标题仅标记行，需逐条取正文解析） */
     private suspend fun findNoteIdByDraftId(draftId: Long): Long? =
         list()
-            .filter { it.title.startsWith(DraftNoteFormat.MARKER) }
+            .filter { it.title.startsWith(DraftNoteFormat.MARKER) && !it.isFolder }
             .mapNotNull { note ->
                 val parsed =
                     runCatching { DraftNoteFormat.parse(editorContent(note.id)) }.getOrNull()
@@ -43,10 +74,10 @@ class NotesRepository(private val client: V2exClient) {
             }
             .firstOrNull()
 
-    /** 草稿同步到记事本：已有对应条目则更新、否则新建 */
+    /** 草稿同步到记事本：已有对应条目则更新、否则新建；草稿固定归内置草稿文件夹 */
     suspend fun upsertDraftNote(draft: Draft): Boolean {
         val noteId = runCatching { findNoteIdByDraftId(draft.id) }.getOrNull()
-        return save(noteId ?: 0L, DraftNoteFormat.serialize(draft))
+        return save(noteId ?: 0L, DraftNoteFormat.serialize(draft), ensureDraftFolderId())
     }
 
     /** 删除草稿对应的记事条目 */
@@ -54,4 +85,23 @@ class NotesRepository(private val client: V2exClient) {
         val noteId = runCatching { findNoteIdByDraftId(draftId) }.getOrNull() ?: return false
         return delete(noteId)
     }
+
+    /** 确保内置草稿文件夹存在（URL 名 draft / 标题 草稿）：缺失则新建；返回文件夹 id */
+    private suspend fun ensureDraftFolderId(): Long? {
+        val options = runCatching { folderOptions() }.getOrNull().orEmpty()
+        options.firstOrNull { it.name == DRAFT_FOLDER_NAME }?.let { return it.id }
+        runCatching { mkdir(DRAFT_FOLDER_NAME, DRAFT_FOLDER_TITLE, "") }
+        return runCatching { folderOptions() }.getOrNull().orEmpty()
+            .firstOrNull { it.name == DRAFT_FOLDER_NAME }?.id
+    }
+
+    private companion object {
+        /** 内置草稿文件夹：URL 名半角、标题中文 */
+        const val DRAFT_FOLDER_NAME = "draft"
+        const val DRAFT_FOLDER_TITLE = "草稿"
+    }
+
+    /** 编辑页正文；新建（id <= 0）为空串 */
+    suspend fun editorContent(id: Long): String =
+        if (id <= 0) "" else NotesParser.parseEditorContent(client.getDocument("/notes/edit/$id")).orEmpty()
 }

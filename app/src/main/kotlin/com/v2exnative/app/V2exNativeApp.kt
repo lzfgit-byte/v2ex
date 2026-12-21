@@ -280,8 +280,12 @@ fun V2exNativeApp(settingsRepository: SettingsRepository) {
             composable("notes") { NotesScreen(navController) }
             composable("drafts") { DraftsScreen(navController) }
             composable("imgurUploads") { ImgurUploadsScreen(navController) }
-            composable("noteEdit/{noteId}") { entry ->
-                NoteEditScreen(navController, entry.arguments?.getString("noteId")?.toLongOrNull() ?: 0L)
+            composable("noteEdit/{noteId}?folder={folder}") { entry ->
+                NoteEditScreen(
+                    navController,
+                    entry.arguments?.getString("noteId")?.toLongOrNull() ?: 0L,
+                    entry.arguments?.getString("folder")?.takeIf { it.isNotEmpty() },
+                )
             }
             composable("write") { WriteScreen(navController) }
             // 草稿二次编辑：带 draftId 进创作页（预填草稿、改动自动续存）
