@@ -4,6 +4,12 @@
 
 ---
 
+### 2026-12-21 23:05 · `747115d` chore: 发布 GitHub Release v0.1.31 并上传 release 包
+
+- 用户明确要求下创建 GitHub Release `v0.1.31`，上传基于 `747115d` 构建的
+  `v2ex-native-v0.1.31-release.apk`（12,504,404 字节）为附件；
+  发布页 https://github.com/lzfgit-byte/v2ex/releases/tag/v0.1.31 。
+
 ### 2026-12-21 22:54 · `747115d` chore: 版本号递增 0.1.31/code 32, release 包推送下载目录
 
 - versionCode 31→32、versionName 0.1.30→0.1.31；重打 `v2ex-native-v0.1.31-release.apk`（约 12 MB），
