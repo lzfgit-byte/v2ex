@@ -278,42 +278,49 @@ private fun ProfileCard(
                 }
             }
             Spacer(Modifier.height(10.dp))
-            // 金币图标 + 数量（对应 /balance 页余额区样式）；点击进余额获取历史页
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.clickable(onClick = onOpenBalance),
-            ) {
-                CoinBalance("/static/img/gold@2x.png", profile.gold)
-                CoinBalance("/static/img/silver@2x.png", profile.silver)
-                CoinBalance("/static/img/bronze@2x.png", profile.bronze)
-            }
-            Spacer(Modifier.height(10.dp))
-            // 主题模式：三个内联按钮（跟随系统 / 浅色 / 深色），选中项 primary 高亮
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ThemeMode.entries.forEach { mode ->
-                    val selected = themeMode == mode
-                    OutlinedButton(
-                        onClick = { onThemeModeChange(mode) },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                        modifier = Modifier.height(28.dp),
-                        border =
-                            BorderStroke(
-                                1.dp,
-                                if (selected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.outlineVariant,
-                            ),
-                        colors =
-                            ButtonDefaults.outlinedButtonColors(
-                                contentColor =
+            // 金币 + 主题切换合并为一行：金币在左（点击进余额页），主题切换靠右
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // 金币图标 + 数量（对应 /balance 页余额区样式）；点击进余额获取历史页
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.clickable(onClick = onOpenBalance),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CoinBalance("/static/img/gold@2x.png", profile.gold)
+                    CoinBalance("/static/img/silver@2x.png", profile.silver)
+                    CoinBalance("/static/img/bronze@2x.png", profile.bronze)
+                }
+                Spacer(Modifier.weight(1f))
+                // 主题模式：三个内联按钮（跟随系统 / 浅色 / 深色），选中项 primary 高亮
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ThemeMode.entries.forEach { mode ->
+                        val selected = themeMode == mode
+                        OutlinedButton(
+                            onClick = { onThemeModeChange(mode) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                            modifier = Modifier.height(28.dp),
+                            border =
+                                BorderStroke(
+                                    1.dp,
                                     if (selected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
-                    ) {
-                        Text(
-                            mode.label,
-                            fontSize = 12.sp,
-                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                        )
+                                    else MaterialTheme.colorScheme.outlineVariant,
+                                ),
+                            colors =
+                                ButtonDefaults.outlinedButtonColors(
+                                    contentColor =
+                                        if (selected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant
+                                ),
+                        ) {
+                            Text(
+                                mode.label,
+                                fontSize = 12.sp,
+                                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                            )
+                        }
                     }
                 }
             }
