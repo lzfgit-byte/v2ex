@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,8 +44,9 @@ import com.v2exnative.core.model.Draft
 import kotlinx.coroutines.launch
 
 /**
- * 草稿列表：创作页显式保存的草稿存于此（新在前、上限 50）；
- * 点条目二次编辑（带 draftId 进创作页、改动自动续存）、「发送」一键发布（成功后移除草稿跳新帖详情）、删除带确认框。
+ * 草稿列表：本机草稿 + 记事本内草稿条目合并展示（同 id 以本机为准）；
+ * 点条目二次编辑（带 draftId 进创作页、改动自动续存；记事本独有草稿先落本机再进编辑）、
+ * 「发送」一键发布（成功后移除草稿与对应记事条目跳新帖详情）、删除带确认框（同步删除记事条目）。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,6 +54,18 @@ fun DraftsScreen(navController: NavController) {
     val items by V2ex.draftStore.items.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // 记事本内草稿条目（根 + 各文件夹视图解析）：与本机草稿合并展示
+    var notepadDrafts by remember { mutableStateOf<List<Draft>>(emptyList()) }
+    val refreshNotepadDrafts: () -> Unit = {
+        scope.launch {
+            notepadDrafts =
+                runCatching { V2ex.notesRepository.listDraftNotes() }.getOrDefault(emptyList())
+        }
+    }
+    LaunchedEffect(Unit) { refreshNotepadDrafts() }
+    // 合并列表：本机草稿在前，记事本独有草稿补后（同 id 以本机为准）
+    val shown =
+        items + notepadDrafts.filterNot { note -> items.any { local -> local.id == note.id } }
     var confirmDelete by remember { mutableStateOf<Draft?>(null) }
     // 一键发送二次确认：弹窗确认后才真正发布
     var confirmSend by remember { mutableStateOf<Draft?>(null) }
@@ -83,6 +97,7 @@ fun DraftsScreen(navController: NavController) {
                         once = once,
                     )
                 V2ex.draftStore.remove(draft.id)
+                refreshNotepadDrafts()
                 Toast.makeText(context, "已发布", Toast.LENGTH_SHORT).show()
                 navController.navigate("topic/$topicId")
             } catch (error: Exception) {
@@ -104,7 +119,7 @@ fun DraftsScreen(navController: NavController) {
             )
         },
     ) { padding ->
-        if (items.isEmpty()) {
+        if (shown.isEmpty()) {
             Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
                     text = "还没有草稿",
@@ -114,11 +129,17 @@ fun DraftsScreen(navController: NavController) {
             }
         } else {
             LazyColumn(Modifier.padding(padding).fillMaxSize()) {
-                items(items) { draft ->
+                items(shown) { draft ->
                     Row(
                         modifier =
                             Modifier.fillMaxWidth()
-                                .clickable { navController.navigate("write/${draft.id}") }
+                                .clickable {
+                                    // 记事本独有草稿先落本机（否则创作页预填读不到）
+                                    if (items.none { it.id == draft.id }) {
+                                        V2ex.draftStore.save(draft)
+                                    }
+                                    navController.navigate("write/${draft.id}")
+                                }
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -184,6 +205,7 @@ fun DraftsScreen(navController: NavController) {
                 TextButton(
                     onClick = {
                         V2ex.draftStore.remove(draft.id)
+                        refreshNotepadDrafts()
                         confirmDelete = null
                     }
                 ) {

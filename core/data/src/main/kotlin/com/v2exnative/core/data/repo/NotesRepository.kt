@@ -63,16 +63,40 @@ class NotesRepository(private val client: V2exClient) {
             .isSuccess
     }
 
-    /** 草稿对应记事条目 id：按条目正文内嵌草稿id 匹配（列表标题仅标记行，需逐条取正文解析） */
-    private suspend fun findNoteIdByDraftId(draftId: Long): Long? =
-        list()
-            .filter { it.title.startsWith(DraftNoteFormat.MARKER) && !it.isFolder }
-            .mapNotNull { note ->
-                val parsed =
-                    runCatching { DraftNoteFormat.parse(editorContent(note.id)) }.getOrNull()
-                if (parsed?.id == draftId) note.id else null
+    /** 草稿候选条目 id：根列表 + 各文件夹视图（标题前缀为草稿标记；草稿可能在任意文件夹内） */
+    private suspend fun draftCandidateIds(): List<Long> {
+        val ids = mutableListOf<Long>()
+        collectDraftIds(list(), ids)
+        runCatching { folderOptions() }
+            .getOrNull()
+            .orEmpty()
+            .forEach { option ->
+                runCatching { listFolder(option.name) }.getOrNull().orEmpty().let {
+                    collectDraftIds(it, ids)
+                }
             }
-            .firstOrNull()
+        return ids
+    }
+
+    private fun collectDraftIds(notes: List<Note>, ids: MutableList<Long>) {
+        notes.filter { !it.isFolder && it.title.startsWith(DraftNoteFormat.MARKER) }
+            .forEach { ids.add(it.id) }
+    }
+
+    /** 草稿对应记事条目 id：按条目正文内嵌草稿id 匹配（列表标题仅标记行，需逐条取正文解析） */
+    private suspend fun findNoteIdByDraftId(draftId: Long): Long? {
+        for (noteId in draftCandidateIds()) {
+            val parsed = runCatching { DraftNoteFormat.parse(editorContent(noteId)) }.getOrNull()
+            if (parsed?.id == draftId) return noteId
+        }
+        return null
+    }
+
+    /** 记事本内全部草稿条目解析为草稿（根 + 各文件夹视图） */
+    suspend fun listDraftNotes(): List<Draft> =
+        draftCandidateIds().mapNotNull { noteId ->
+            runCatching { DraftNoteFormat.parse(editorContent(noteId)) }.getOrNull()
+        }
 
     /** 草稿同步到记事本：已有对应条目则更新、否则新建；草稿固定归内置草稿文件夹 */
     suspend fun upsertDraftNote(draft: Draft): Boolean {
