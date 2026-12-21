@@ -1098,13 +1098,17 @@ private fun ReplyItem(
 
 @Composable
 private fun BadgeChip(label: String) {
+    val context = LocalContext.current
+    // 系统字号补偿：徽章按固定 10dp/12dp 渲染（不随字号放大），chip 紧贴文字不再撑到头像高度
+    val scale = context.resources.configuration.fontScale.coerceAtLeast(0.5f)
     Text(
         text = label,
-        fontSize = 10.sp,
+        fontSize = 10.sp * (1f / scale),
+        lineHeight = 12.sp * (1f / scale),
         color = MaterialTheme.colorScheme.onPrimary,
         modifier =
             Modifier.background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
-                .padding(horizontal = 5.dp, vertical = 1.dp),
+                .padding(horizontal = 6.dp, vertical = 1.dp),
     )
 }
 
