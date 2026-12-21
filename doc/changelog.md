@@ -4,6 +4,19 @@
 
 ---
 
+### 2026-12-21 20:01 · `dd7a1d1` chore: 0.1.12 release 包重打并推送下载目录
+
+- 基于 `dd7a1d1` 重打 `v2ex-native-v0.1.12-release.apk`（约 12 MB），aapt2 校验 versionCode=13 /
+  versionName=0.1.12；推送手机 `/sdcard/Download/` 与 PC 下载目录，移除旧包。
+
+### 2026-12-21 20:00 · `f4908ce` fix: 退出登录先取最新 once 服务端注销, 本地退出始终生效
+
+- 点退出登录 toast「退出登录失败」且仍登录态：once 逐页刷新、profile 存量令牌会失效，服务端
+  /signout?once=失效 返回仍登录页面抛错、跳过本地退出。改先拉新页取当前会话最新 once（onclick
+  优先、href 兜底）尽力服务端注销；无论服务端结果始终清本地 Cookie/会话主机/资料/签到缓存。
+- 真机验证：旧版复现「退出登录失败」toast 与登录态保持；新版验证时平板会话已过期呈匿名态
+  （用户确认跳过再登录复验），本地退出路径由代码保证。
+
 ### 2026-12-21 19:55 · `69c1e2e` chore: 0.1.11 release 包重打并推送下载目录
 
 - 基于 `69c1e2e` 重打 `v2ex-native-v0.1.11-release.apk`（约 12 MB），aapt2 校验 versionCode=12 /
