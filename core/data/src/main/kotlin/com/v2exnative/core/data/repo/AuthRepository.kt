@@ -104,11 +104,23 @@ class AuthRepository(
         client.refreshBalance()
     }
 
+    /**
+     * 退出登录：服务端注销尽力而为——once 逐页刷新、存量令牌会失效，故先拉新页取当前
+     * 会话最新令牌再发 /signout；无论服务端结果（会话已过期等）都清本地 Cookie/会话主机/
+     * 资料/签到缓存，保证本地退出一定生效。
+     */
     suspend fun signout(once: String?) {
-        if (!once.isNullOrEmpty()) {
-            val document = client.getDocument("/signout", mapOf("once" to once))
-            if (isLogined(document)) {
-                throw V2exBizError("退出登录失败")
+        runCatching {
+            val link = client.getDocument("/").select(".site-nav .tools a").lastOrNull()
+            val freshOnce =
+                link?.attr("onclick")?.let { Regex("once=(\\d+)").find(it)?.groupValues?.get(1) }
+                    ?: link?.attr("href")?.let { Regex("once=(\\d+)").find(it)?.groupValues?.get(1) }
+                    ?: once
+            if (!freshOnce.isNullOrEmpty()) {
+                val document = client.getDocument("/signout", mapOf("once" to freshOnce))
+                if (isLogined(document)) {
+                    throw V2exBizError("退出登录失败")
+                }
             }
         }
         client.cookieJar.clear()
