@@ -4,11 +4,37 @@
 
 ---
 
+### 2026-12-21 23:06 · `1edc1ff` chore: 版本号递增 0.1.33/code 34, release 包推送下载目录
+
+- versionCode 33→34、versionName 0.1.32→0.1.33；重打 `v2ex-native-v0.1.33-release.apk`（约 12 MB），
+  校验 versionCode=34 / versionName=0.1.33；平板覆盖安装调试真机验证；推送平板 `/sdcard/Download/`
+  与 PC 下载目录，移除旧包。本轮未发 GitHub Release（约定：仅用户明确要求时发布）。
+
 ### 2026-12-21 23:05 · `747115d` chore: 发布 GitHub Release v0.1.31 并上传 release 包
 
 - 用户明确要求下创建 GitHub Release `v0.1.31`，上传基于 `747115d` 构建的
   `v2ex-native-v0.1.31-release.apk`（12,504,404 字节）为附件；
   发布页 https://github.com/lzfgit-byte/v2ex/releases/tag/v0.1.31 。
+
+### 2026-12-21 23:03 · `e421b4e` feat: 创作页正文预览(与正文/回复同一解析链, markdown/原生语法切换)
+
+- 顶栏「预览/编辑」切换：预览面板按所选语法渲染正文——markdown 经 MarkdownConverter 转 HTML（块级：
+  代码围栏/标题/分割线/引用/列表/段落；行内：代码/加粗/斜体/链接，图片语法保留），原生纯文本转义 +
+  换行 <br>；再统一转图片（markdown 图/纯文本图 URL/imgur 链接 → <img>）、还原 base64；表情与站内
+  链接点击由 HtmlText 承担；正文为空显示「预览：正文为空」。
+- 真机验证：markdown 片段预览加粗生效、图片语法渲染为图；单测新增转换器与预览管线两组通过。
+
+### 2026-12-21 23:00 · `1269d77` chore: 版本号递增 0.1.32/code 33, release 包推送下载目录
+
+- versionCode 32→33、versionName 0.1.31→0.1.32；重打 `v2ex-native-v0.1.32-release.apk`（约 12 MB），
+  校验 versionCode=33 / versionName=0.1.32；平板覆盖安装验证；推送平板 `/sdcard/Download/` 与 PC
+  下载目录，移除旧包。
+
+### 2026-12-21 23:00 · `6878d35` fix: 创作页图片上传回写到光标处(正文承载于选区输入框, 不再退出重进才显示)
+
+- 正文输入框承载于选区 TextFieldValue，上传成功仅改 VM 内容不回流输入框（表现为退出重进才显示直链）；
+  现上传成功在光标处插入 markdown 图片语法、光标移到插入内容之后并同步 VM 内容。
+- 真机验证：草稿进编辑页上传图片（imgur GNy0FfI.png 入上传记录 23:09）后直链即时回写输入框光标处。
 
 ### 2026-12-21 22:54 · `747115d` chore: 版本号递增 0.1.31/code 32, release 包推送下载目录
 
