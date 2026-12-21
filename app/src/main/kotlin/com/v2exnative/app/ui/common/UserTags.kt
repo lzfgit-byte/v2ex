@@ -34,6 +34,8 @@ import kotlinx.coroutines.launch
  * 红色标签 chip 点击删除（带确认），"+ 标签" 弹窗输入新建；写回失败回滚并提示。
  * 仅登录后可见；[showAdd] 为 false 且无标签时不占位（回复行用）；
  * [canEdit] 为 false 时 chip 纯展示不可点（回复行：增删走用户主页）。
+ * chip 尺寸与详情页 OP 徽章统一：固定物理大小（10sp/12sp lineHeight + fontScale 补偿），
+ * 不随系统字号放大。
  * 标签与用户名同行：作为用户名所在 Row 的子项插入（间距由调用方/外层 Arrangement 控制）。
  */
 @Composable
@@ -50,6 +52,9 @@ fun UserTagChips(
     if (userTags.isEmpty() && !showAdd) return
 
     val context = LocalContext.current
+    // 系统字号补偿：标签 chip 按固定 10sp/12sp lineHeight 渲染（不随字号放大），
+    // 与详情页 OP 徽章同规格统一尺寸
+    val scale = context.resources.configuration.fontScale.coerceAtLeast(0.5f)
     val scope = rememberCoroutineScope()
     var adding by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<String?>(null) }
@@ -62,7 +67,8 @@ fun UserTagChips(
         userTags.forEach { tag ->
             Text(
                 text = tag,
-                fontSize = 11.sp,
+                fontSize = 10.sp * (1f / scale),
+                lineHeight = 12.sp * (1f / scale),
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.error,
                 modifier =
@@ -71,13 +77,14 @@ fun UserTagChips(
                         RoundedCornerShape(4.dp),
                     )
                         .then(if (canEdit) Modifier.clickable { deleting = tag } else Modifier)
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                        .padding(horizontal = 6.dp, vertical = 1.dp),
             )
         }
         if (showAdd) {
             Text(
                 text = "+ 标签",
-                fontSize = 11.sp,
+                fontSize = 10.sp * (1f / scale),
+                lineHeight = 12.sp * (1f / scale),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier =
                     Modifier.background(
@@ -85,7 +92,7 @@ fun UserTagChips(
                         RoundedCornerShape(4.dp),
                     )
                         .clickable { adding = true }
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                        .padding(horizontal = 6.dp, vertical = 1.dp),
             )
         }
     }
