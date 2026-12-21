@@ -76,11 +76,12 @@ class DraftStore(context: Context) {
             }
     }
 
-    fun remove(id: Long) {
+    /** 删除草稿；返回记事本上行 Job（调用方可 join 后刷新，避免合并列表残留） */
+    fun remove(id: Long): Job? {
         val updated = _items.value.filter { it.id != id }
         _items.value = updated
         persist(updated)
-        scope.launch { runCatching { syncRemove?.invoke(id) } }
+        return scope.launch { runCatching { syncRemove?.invoke(id) } }
     }
 
     fun get(id: Long): Draft? = _items.value.firstOrNull { it.id == id }

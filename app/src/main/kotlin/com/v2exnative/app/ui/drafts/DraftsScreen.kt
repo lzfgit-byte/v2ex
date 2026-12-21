@@ -204,8 +204,11 @@ fun DraftsScreen(navController: NavController) {
             confirmButton = {
                 TextButton(
                     onClick = {
-                        V2ex.draftStore.remove(draft.id)
-                        refreshNotepadDrafts()
+                        scope.launch {
+                            // 等记事本上行删除完成再刷新合并列表（避免残留行）
+                            V2ex.draftStore.remove(draft.id)?.join()
+                            refreshNotepadDrafts()
+                        }
                         confirmDelete = null
                     }
                 ) {
