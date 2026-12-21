@@ -31,6 +31,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.v2exnative.app.settings.SettingsRepository
+import com.v2exnative.app.ui.audit.AuditDetailScreen
 import com.v2exnative.app.ui.audit.AuditScreen
 import com.v2exnative.app.ui.common.RedDot
 import com.v2exnative.app.ui.home.HomeScreen
@@ -191,6 +192,7 @@ fun V2exNativeApp(settingsRepository: SettingsRepository) {
             composable("blocks") { BlockListScreen(navController) }
             composable("proxy") { ProxyScreen(navController) }
             composable("audit") { AuditScreen(navController) }
+            composable("auditDetail") { AuditDetailScreen(navController) }
             composable("balance") { BalanceScreen(navController) }
             composable("notes") { NotesScreen(navController) }
             composable("drafts") { DraftsScreen(navController) }
