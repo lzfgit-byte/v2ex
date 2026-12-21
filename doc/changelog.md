@@ -4,6 +4,12 @@
 
 ---
 
+### 2026-12-21 22:06 · `8aaeb4c` chore: 发布 GitHub Release v0.1.24 并上传 release 包
+
+- 用户明确要求下创建 GitHub Release `v0.1.24`，上传基于 `8aaeb4c` 构建的
+  `v2ex-native-v0.1.24-release.apk`（12,488,020 字节）为附件；
+  发布页 https://github.com/lzfgit-byte/v2ex/releases/tag/v0.1.24 。
+
 ### 2026-12-21 21:59 · `35a6ed8` docs: 规则补记测试评论只向沙盒节点下主题回复
 
 - 真机与调试约定新增：测试评论（回复）只向 sandbox 节点（https://www.v2ex.com/go/sandbox）下的
