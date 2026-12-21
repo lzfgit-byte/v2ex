@@ -832,6 +832,18 @@ private fun ReplyComposerOverlay(
                     .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                     .padding(16.dp),
         ) {
+            if (emojiOpen) {
+                // 表情插入光标处（经典码插图标、Unicode 插字符）；面板置于输入框上方、
+                // weight 占满输入框之上的剩余空间：高度随设备屏高/键盘开合动态计算，不写死
+                EmojiPickerPanel(
+                    onInsert = { code ->
+                        val classic = classicEmoticons.firstOrNull { it.code == code }
+                        if (classic != null) insertEmoticon(code, classic.resId)
+                        else insertPlain(code)
+                    },
+                    modifier = Modifier.fillMaxWidth().weight(1f).padding(bottom = 8.dp),
+                )
+            }
             Box(
                 modifier =
                     Modifier.fillMaxWidth()
@@ -846,17 +858,6 @@ private fun ReplyComposerOverlay(
                         .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 AndroidView(factory = { editText }, modifier = Modifier.fillMaxWidth())
-            }
-            if (emojiOpen) {
-                // 表情插入光标处（经典码插图标、Unicode 插字符）
-                EmojiPickerPanel(
-                    onInsert = { code ->
-                        val classic = classicEmoticons.firstOrNull { it.code == code }
-                        if (classic != null) insertEmoticon(code, classic.resId)
-                        else insertPlain(code)
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(200.dp),
-                )
             }
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
