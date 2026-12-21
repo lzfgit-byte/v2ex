@@ -43,7 +43,8 @@ V2EX HTML → Jsoup.parse(body, 最终URL) → handleHtml → Parser → model
 
 `handleHtml` 是所有响应的统一收口，做三件事：
 
-1. problem 区块（`#Main .box .problem`）视为业务错误抛 `V2exBizError`（登录/2FA 页例外，不抛）；
+1. problem 区块（`#Main .problem` 后代选择器，兜全各页嵌套层级；写操作报错重渲染层级更深）
+   视为业务错误抛 `V2exBizError`（登录/2FA 页例外，不抛）；
 2. 尝试从右侧栏刷新登录态（余额、通知等）写入 `ProfileStore`；
 3. 页面出现登录链接（匿名页）时清空登录态 —— 与 V2Fun 的响应拦截器一致。
 
