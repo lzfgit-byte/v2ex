@@ -18,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -830,6 +831,12 @@ private fun ReplyComposerOverlay(
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surface)
                     .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                    // 面板内触摸就地消费：输入框/内边距/按钮行的点击不再穿透到底层遮罩
+                    // （遮罩 clickable 会收起面板）；点面板外遮罩仍收起
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {}
                     .padding(16.dp),
         ) {
             if (emojiOpen) {
