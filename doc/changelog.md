@@ -4,6 +4,21 @@
 
 ---
 
+### 2026-12-21 19:38 · `f6c7ed0` chore: 0.1.7 release 包重打并推送下载目录
+
+- 基于 `f6c7ed0` 重打 `v2ex-native-v0.1.7-release.apk`（约 12 MB），aapt2 校验 versionCode=8 /
+  versionName=0.1.7；平板覆盖安装调试真机验证；推送手机 `/sdcard/Download/` 与 PC 下载目录，
+  移除旧包。
+
+### 2026-12-21 19:36 · `f0c9c5a` feat: 底部标签栏改悬浮胶囊, 选中圆点 spring 滑动切换特效
+
+- Material3 NavigationBar 平直全宽底栏改紧凑悬浮胶囊（48dp 高、24dp 圆角、投影、左右与底部
+  留边）；切换时 icon 大小的选中圆点以 spring 动画在两图标中心间滑动、图标/文字颜色过渡；
+  未读红点保留。实现修正：shadow 属 ui.draw 包；滑动距离按图标中心计算（全宽偏移会滑出
+  裁剪区不可见）。
+- 真机验证：首页圆点罩「首页」图标；点「我的」圆点 spring 滑动至罩「我的」图标；紧凑胶囊、
+  投影与留边正常。
+
 ### 2026-12-21 19:31 · `977a60b` chore: 0.1.6 release 包重打并推送下载目录
 
 - 基于 `977a60b` 重打 `v2ex-native-v0.1.6-release.apk`（约 12 MB），aapt2 校验 versionCode=7 /
