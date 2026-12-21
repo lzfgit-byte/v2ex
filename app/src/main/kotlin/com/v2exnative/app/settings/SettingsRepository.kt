@@ -17,6 +17,14 @@ enum class ThemeMode {
                 LIGHT -> "浅色"
                 DARK -> "深色"
             }
+
+    /** 单按钮点击循环顺序：浅色 → 深色 → 跟随系统 → 浅色 */
+    fun next(): ThemeMode =
+        when (this) {
+            LIGHT -> DARK
+            DARK -> SYSTEM
+            SYSTEM -> LIGHT
+        }
 }
 
 /** 应用设置（主题模式等），持久化在 SharedPreferences */

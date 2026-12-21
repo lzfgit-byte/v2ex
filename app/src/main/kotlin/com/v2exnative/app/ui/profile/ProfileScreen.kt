@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Drafts
 import androidx.compose.material.icons.filled.Image
@@ -291,37 +292,24 @@ private fun ProfileCard(
                     CoinBalance("/static/img/bronze@2x.png", profile.bronze)
                 }
                 Spacer(Modifier.weight(1f))
-                // 主题模式：三个内联按钮（跟随系统 / 浅色 / 深色），选中项 primary 高亮
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                // 主题切换：单个按钮点击循环（浅色→深色→跟随系统），显示当前模式
+                OutlinedButton(
+                    onClick = { onThemeModeChange(themeMode.next()) },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                    modifier = Modifier.height(28.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    colors =
+                        ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
                 ) {
-                    ThemeMode.entries.forEach { mode ->
-                        val selected = themeMode == mode
-                        OutlinedButton(
-                            onClick = { onThemeModeChange(mode) },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                            modifier = Modifier.height(28.dp),
-                            border =
-                                BorderStroke(
-                                    1.dp,
-                                    if (selected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.outlineVariant,
-                                ),
-                            colors =
-                                ButtonDefaults.outlinedButtonColors(
-                                    contentColor =
-                                        if (selected) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant
-                                ),
-                        ) {
-                            Text(
-                                mode.label,
-                                fontSize = 12.sp,
-                                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                            )
-                        }
-                    }
+                    Icon(
+                        imageVector = Icons.Default.BrightnessMedium,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(themeMode.label, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
