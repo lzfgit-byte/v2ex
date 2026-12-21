@@ -51,10 +51,7 @@ fun NodeTagChip(
     )
 }
 
-/** 帖子列表项节点 chip 定宽列：chip 列跨行同宽、标题列对齐；超宽 chip 省略号截断 */
-private val TOPIC_NODE_CHIP_COLUMN = 80.dp
-
-/** 首页/节点页的帖子列表项：节点 chip + 标题 / 元信息一行 */
+/** 首页/节点页的帖子列表项：标题 / 元信息一行（节点 chip 置元信息行首），头像垂直居中 */
 @Composable
 fun TopicItem(
     topic: Topic,
@@ -76,7 +73,8 @@ fun TopicItem(
         modifier =
             Modifier.fillMaxWidth()
                 .clickable(onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!hideAvatar) {
             AsyncImage(
@@ -94,16 +92,6 @@ fun TopicItem(
         }
         Column(modifier = Modifier.padding(start = if (hideAvatar) 0.dp else 10.dp).weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                topic.node?.let { node ->
-                    // 定宽 chip 列：各行 chip 列同宽，标题列对齐（不再随 chip 长短浮动）
-                    Box(
-                        modifier = Modifier.width(TOPIC_NODE_CHIP_COLUMN),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        NodeTagChip(title = node.title, onClick = onNodeClick)
-                    }
-                    Spacer(Modifier.width(6.dp))
-                }
                 if (topic.pinToTop) {
                     Text(
                         text = "置顶",
@@ -123,13 +111,21 @@ fun TopicItem(
                 )
             }
             Spacer(Modifier.height(4.dp))
-            Text(
-                text = metaLine(topic),
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // 节点 chip 不占独立列：置元信息行首，标题行占满列宽
+                topic.node?.let { node ->
+                    NodeTagChip(title = node.title, onClick = onNodeClick)
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    text = metaLine(topic),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
             if (!subtitle.isNullOrBlank()) {
                 Spacer(Modifier.height(2.dp))
                 Text(
