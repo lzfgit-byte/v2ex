@@ -51,6 +51,9 @@ fun NodeTagChip(
     )
 }
 
+/** 帖子列表项节点 chip 定宽列：chip 列跨行同宽、标题列对齐；超宽 chip 省略号截断 */
+private val TOPIC_NODE_CHIP_COLUMN = 80.dp
+
 /** 首页/节点页的帖子列表项：节点 chip + 标题 / 元信息一行 */
 @Composable
 fun TopicItem(
@@ -92,7 +95,13 @@ fun TopicItem(
         Column(modifier = Modifier.padding(start = if (hideAvatar) 0.dp else 10.dp).weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 topic.node?.let { node ->
-                    NodeTagChip(title = node.title, onClick = onNodeClick)
+                    // 定宽 chip 列：各行 chip 列同宽，标题列对齐（不再随 chip 长短浮动）
+                    Box(
+                        modifier = Modifier.width(TOPIC_NODE_CHIP_COLUMN),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        NodeTagChip(title = node.title, onClick = onNodeClick)
+                    }
                     Spacer(Modifier.width(6.dp))
                 }
                 if (topic.pinToTop) {
