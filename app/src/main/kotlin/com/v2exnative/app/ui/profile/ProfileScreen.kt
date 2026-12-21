@@ -1,11 +1,13 @@
 package com.v2exnative.app.ui.profile
 
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -54,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -143,81 +147,35 @@ fun ProfileScreen(
                 Spacer(Modifier.height(8.dp))
             }
 
-            // 图标菜单（登录态专属入口在前）
-            Column {
-                if (currentProfile != null) {
-                    MenuRow(
-                        icon = Icons.Default.AccountTree,
-                        title = "节点收藏",
-                        onClick = { navController.navigate("myNodes") },
-                    )
-                    MenuRow(
-                        icon = Icons.Default.Bookmark,
-                        title = "主题收藏",
-                        onClick = { navController.navigate("myTopics") },
-                    )
-                    MenuRow(
-                        icon = Icons.Default.FavoriteBorder,
-                        title = "特别关注",
-                        onClick = { navController.navigate("myFollowing") },
-                    )
-                    MenuRow(
-                        icon = Icons.Default.Notifications,
-                        title = "未读提醒",
-                        badge = currentProfile.myNotification,
-                        onClick = { navController.navigate("notifications") },
-                    )
+            // 图标菜单（登录态专属入口在前）：双列紧凑网格，单列长列表太空太长
+            val menuItems =
+                buildList {
+                    if (currentProfile != null) {
+                        add(MenuSpec(Icons.Default.AccountTree, "节点收藏", null, "myNodes"))
+                        add(MenuSpec(Icons.Default.Bookmark, "主题收藏", null, "myTopics"))
+                        add(MenuSpec(Icons.Default.FavoriteBorder, "特别关注", null, "myFollowing"))
+                        add(MenuSpec(Icons.Default.Notifications, "未读提醒", currentProfile.myNotification, "notifications"))
+                    }
+                    add(MenuSpec(Icons.Default.Whatshot, "历史最热", null, "hotest"))
+                    add(MenuSpec(Icons.Default.History, "最近浏览", null, "recentTopics"))
+                    add(MenuSpec(Icons.Default.Navigation, "节点导航", null, "navNodes"))
+                    add(MenuSpec(Icons.Default.Star, "社区排行", null, "rank"))
+                    add(MenuSpec(Icons.Default.Block, "屏蔽规则", null, "blocks"))
+                    add(MenuSpec(Icons.Default.EditNote, "记事本", null, "notes"))
+                    add(MenuSpec(Icons.Default.Drafts, "草稿", null, "drafts"))
+                    add(MenuSpec(Icons.Default.Image, "图片上传记录", null, "imgurUploads"))
+                    add(MenuSpec(Icons.Default.Public, "网络代理", null, "proxy"))
+                    add(MenuSpec(Icons.Default.Analytics, "网络审计", null, "audit"))
                 }
-                MenuRow(
-                    icon = Icons.Default.Whatshot,
-                    title = "历史最热",
-                    onClick = { navController.navigate("hotest") },
-                )
-                MenuRow(
-                    icon = Icons.Default.History,
-                    title = "最近浏览",
-                    onClick = { navController.navigate("recentTopics") },
-                )
-                MenuRow(
-                    icon = Icons.Default.Navigation,
-                    title = "节点导航",
-                    onClick = { navController.navigate("navNodes") },
-                )
-                MenuRow(
-                    icon = Icons.Default.Star,
-                    title = "社区排行",
-                    onClick = { navController.navigate("rank") },
-                )
-                MenuRow(
-                    icon = Icons.Default.Block,
-                    title = "屏蔽规则",
-                    onClick = { navController.navigate("blocks") },
-                )
-                MenuRow(
-                    icon = Icons.Default.EditNote,
-                    title = "记事本",
-                    onClick = { navController.navigate("notes") },
-                )
-                MenuRow(
-                    icon = Icons.Default.Drafts,
-                    title = "草稿",
-                    onClick = { navController.navigate("drafts") },
-                )
-                MenuRow(
-                    icon = Icons.Default.Image,
-                    title = "图片上传记录",
-                    onClick = { navController.navigate("imgurUploads") },
-                )
-                MenuRow(
-                    icon = Icons.Default.Public,
-                    title = "网络代理",
-                    onClick = { navController.navigate("proxy") },
-                )
-                MenuRow(
-                    icon = Icons.Default.Analytics,
-                    title = "网络审计",
-                    onClick = { navController.navigate("audit") },
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                menuItems.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { spec ->
+                            MenuTile(spec, onClick = { navController.navigate(spec.route) })
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
             }
 
             if (currentProfile != null) {
@@ -363,51 +321,53 @@ private fun ProfileCard(
     }
 }
 
-/** 菜单行（V2Fun ListItem 样式）：56dp 高、24dp 图标、17sp 中等字重标签、右侧角标 */
+/** 菜单瓦片规格：图标 + 标题 + 未读角标（null 无）+ 路由 */
+private data class MenuSpec(
+    val icon: ImageVector,
+    val title: String,
+    val badge: Int?,
+    val route: String,
+)
+
+/** 菜单瓦片：双列紧凑样式（base200 底、12dp 圆角、48dp 高），图标 + 标题居中；未读红点 + 计数 */
 @Composable
-private fun MenuRow(
-    icon: ImageVector,
-    title: String,
-    badge: Int? = null,
-    onClick: () -> Unit,
-) {
+private fun RowScope.MenuTile(spec: MenuSpec, onClick: () -> Unit) {
     Row(
         modifier =
-            Modifier.fillMaxWidth()
-                .clickable(onClick = onClick)
-                .height(56.dp)
-                .padding(horizontal = 4.dp),
+            Modifier.weight(1f)
+                .height(48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
         Icon(
-            imageVector = icon,
+            imageVector = spec.icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(20.dp),
         )
-        Spacer(Modifier.width(24.dp))
+        Spacer(Modifier.width(8.dp))
         Text(
-            text = title,
-            fontSize = 17.sp,
+            text = spec.title,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
+        val badge = spec.badge
         if (badge != null && badge > 0) {
-            // 未读红点 + 未读数（红色）：红点提醒、数字供查看数量
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(end = 8.dp),
-            ) {
-                RedDot()
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = badge.toString(),
-                    fontSize = 12.sp,
-                    color = UnreadRed,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
+            Spacer(Modifier.width(4.dp))
+            RedDot()
+            Spacer(Modifier.width(2.dp))
+            Text(
+                text = badge.toString(),
+                fontSize = 12.sp,
+                color = UnreadRed,
+                fontWeight = FontWeight.Medium,
+            )
         }
     }
 }
