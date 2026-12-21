@@ -4,6 +4,23 @@ V2EX 的 Android 原生客户端（Kotlin + Jetpack Compose）。
 
 > 本应用抓取 V2EX 页面 HTML 并用 jsoup 解析，登录态靠 Cookie 会话维护（站点提供 REST API，本应用未使用）。
 
+## 致谢
+
+感谢以下两个项目的设计思路与功能参照（用户标签存储约定、楼中楼回复、UI 与功能集对齐目标等），谢谢 🙏
+
+- [V2Next](https://github.com/zyronon/V2Next)：V 站辅助工具，多项交互与功能约定参照自它
+- [V2Fun](https://github.com/liaoliao666/v2ex)：V2EX 第三方客户端，本应用功能集与 UI 的对齐目标
+
+## 预览
+
+真机截图（v0.1.20）：首页信息流 / 「我的」页 / 帖子详情
+
+<div align="center">
+    <img src="doc/images/preview_home.jpg" width="30%"></img>
+    <img src="doc/images/preview_profile.jpg" width="30%"></img>
+    <img src="doc/images/preview_topic.jpg" width="30%"></img>
+</div>
+
 ## 文档
 
 - [doc/design.md](doc/design.md)：架构分层、数据流与关键技术决策
