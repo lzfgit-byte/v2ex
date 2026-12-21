@@ -1,20 +1,37 @@
 package com.v2exnative.app
 
 import android.net.Uri
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,8 +39,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -80,6 +101,94 @@ fun NavController.switchTab(route: String) {
     }
 }
 
+/**
+ * 底部悬浮标签栏：圆角胶囊 + 投影悬浮于内容之上；切换时选中胶囊以 spring 动画在
+ * 两标签间滑动，图标/文字颜色随之过渡（替代 Material3 NavigationBar 平直全宽样式）。
+ */
+@Composable
+private fun FloatingTabBar(
+    selectedRoute: String?,
+    hasUnread: Boolean,
+    onSwitch: (String) -> Unit,
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val barShape = RoundedCornerShape(24.dp)
+    // 选中胶囊滑动：0=首页、1=我的，spring 回弹
+    val target = if (selectedRoute == "profile") 1f else 0f
+    val slide by animateFloatAsState(
+        target,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "tabSlide",
+    )
+
+    Box(
+        Modifier.fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .padding(top = 2.dp, bottom = 8.dp)
+            .shadow(4.dp, barShape)
+            .clip(barShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .height(48.dp)
+    ) {
+        // 滑动选中圆点（icon 大小）：横移在两图标中心间、纵罩图标行；spring 动画
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            Box(
+                Modifier.align(Alignment.TopStart)
+                    .offset(
+                        x = maxWidth * (0.25f + 0.5f * slide) - 12.dp,
+                        y = 3.5.dp,
+                    )
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(primary.copy(alpha = 0.18f))
+            )
+        }
+        Row(Modifier.fillMaxSize()) {
+            TabItem(
+                selected = selectedRoute == "home",
+                onClick = { onSwitch("home") },
+                label = "首页",
+                icon = { tint -> Icon(Icons.Default.Home, contentDescription = "首页", tint = tint) },
+            )
+            TabItem(
+                selected = selectedRoute == "profile",
+                onClick = { onSwitch("profile") },
+                label = "我的",
+                icon = { tint ->
+                    Box {
+                        Icon(Icons.Default.Person, contentDescription = "我的", tint = tint)
+                        if (hasUnread) {
+                            RedDot(Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = 1.dp))
+                        }
+                    }
+                },
+            )
+        }
+    }
+}
+
+/** 单个标签项：图标 + 文字纵向居中，选中 primary、未选中次要色，颜色过渡动画 */
+@Composable
+private fun RowScope.TabItem(
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: String,
+    icon: @Composable (Color) -> Unit,
+) {
+    val color =
+        if (selected) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        modifier = Modifier.weight(1f).fillMaxHeight().clickable(onClick = onClick),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        icon(color)
+        Spacer(Modifier.height(2.dp))
+        Text(label, fontSize = 11.sp, color = color)
+    }
+}
+
 /** 解析 v2exnative:// 深链为应用内路由（对应 V2Fun 的 LinkingConfiguration） */
 fun deepLinkRoute(uri: Uri): String? {
     val segments = uri.pathSegments.filter { it.isNotEmpty() }
@@ -124,27 +233,11 @@ fun V2exNativeApp(settingsRepository: SettingsRepository) {
     Scaffold(
         bottomBar = {
             if (currentRoute in TAB_ROUTES) {
-                NavigationBar {
-                    NavigationBarItem(
-                        selected = currentRoute == "home",
-                        onClick = { navController.switchTab("home") },
-                        icon = { Icon(Icons.Default.Home, contentDescription = "首页") },
-                        label = { Text("首页") },
-                    )
-                    NavigationBarItem(
-                        selected = currentRoute == "profile",
-                        onClick = { navController.switchTab("profile") },
-                        icon = {
-                            Box {
-                                Icon(Icons.Default.Person, contentDescription = "我的")
-                                if (hasUnreadNotification) {
-                                    RedDot(Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = 1.dp))
-                                }
-                            }
-                        },
-                        label = { Text("我的") },
-                    )
-                }
+                FloatingTabBar(
+                    selectedRoute = currentRoute,
+                    hasUnread = hasUnreadNotification,
+                    onSwitch = { route -> navController.switchTab(route) },
+                )
             }
         },
     ) { padding ->
