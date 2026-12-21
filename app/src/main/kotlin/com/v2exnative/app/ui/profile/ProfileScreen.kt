@@ -2,6 +2,7 @@ package com.v2exnative.app.ui.profile
 
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,9 +34,9 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -136,6 +137,8 @@ fun ProfileScreen(
                     checkingIn = checkingIn,
                     checkedIn = checkedIn,
                     onCheckin = viewModel::checkin,
+                    themeMode = themeMode,
+                    onThemeModeChange = viewModel::setThemeMode,
                 )
                 Spacer(Modifier.height(8.dp))
             }
@@ -220,24 +223,7 @@ fun ProfileScreen(
             if (currentProfile != null) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "主题",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ThemeMode.entries.forEach { mode ->
-                            FilterChip(
-                                selected = themeMode == mode,
-                                onClick = { viewModel.setThemeMode(mode) },
-                                label = { Text(mode.label) },
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(8.dp))
 
                 OutlinedButton(
                     onClick = viewModel::signout,
@@ -266,6 +252,8 @@ private fun ProfileCard(
     checkingIn: Boolean,
     checkedIn: Boolean,
     onCheckin: () -> Unit,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
@@ -340,6 +328,36 @@ private fun ProfileCard(
                 CoinBalance("/static/img/gold@2x.png", profile.gold)
                 CoinBalance("/static/img/silver@2x.png", profile.silver)
                 CoinBalance("/static/img/bronze@2x.png", profile.bronze)
+            }
+            Spacer(Modifier.height(10.dp))
+            // 主题模式：三个内联按钮（跟随系统 / 浅色 / 深色），选中项 primary 高亮
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ThemeMode.entries.forEach { mode ->
+                    val selected = themeMode == mode
+                    OutlinedButton(
+                        onClick = { onThemeModeChange(mode) },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                        modifier = Modifier.height(28.dp),
+                        border =
+                            BorderStroke(
+                                1.dp,
+                                if (selected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outlineVariant,
+                            ),
+                        colors =
+                            ButtonDefaults.outlinedButtonColors(
+                                contentColor =
+                                    if (selected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                            ),
+                    ) {
+                        Text(
+                            mode.label,
+                            fontSize = 12.sp,
+                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                        )
+                    }
+                }
             }
         }
     }
