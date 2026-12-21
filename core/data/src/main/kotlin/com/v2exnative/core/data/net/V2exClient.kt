@@ -160,8 +160,8 @@ class V2exClient(
         OkHttpClient.Builder()
             .cookieJar(cookieJar)
             .proxySelector(proxySelector)
-            // 网络审计：记录各请求地址 / 请求体 / 响应体（最近 100 条倒序）
-            .addInterceptor(NetworkAuditInterceptor())
+            // 网络审计：记录各请求地址 / 请求体 / 响应体与是否经代理（最近 100 条倒序）
+            .addInterceptor(NetworkAuditInterceptor(proxyStore))
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .followRedirects(true)

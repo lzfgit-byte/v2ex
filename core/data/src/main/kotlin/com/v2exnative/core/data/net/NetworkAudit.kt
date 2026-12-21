@@ -12,7 +12,7 @@ import okio.Buffer
 /** 审计记录的请求体文本长度上限（超长截断，multipart 二进制不展开） */
 private const val MAX_REQUEST_BODY_CHARS = 4096
 
-/** 单条网络审计记录：时间 / 方法 / 地址 / 请求体 / 状态 / 响应体（失败时带错误） */
+/** 单条网络审计记录：时间 / 方法 / 地址 / 请求体 / 状态 / 响应体（失败时带错误）/ 是否经代理 */
 data class AuditEntry(
     val time: Long,
     val method: String,
@@ -21,6 +21,8 @@ data class AuditEntry(
     val status: Int,
     val responseBody: String?,
     val error: String? = null,
+    val viaProxy: Boolean = false,
+    val proxyAddress: String? = null,
 )
 
 /**
@@ -42,12 +44,13 @@ object NetworkAudit {
     }
 }
 
-/** OkHttp 审计拦截器：记录请求地址、请求体与响应体；二进制响应记尺寸标记不展开 */
-class NetworkAuditInterceptor : Interceptor {
+/** OkHttp 审计拦截器：记录请求地址、请求体、响应体与是否经代理；二进制响应记尺寸标记不展开 */
+class NetworkAuditInterceptor(private val proxyStore: ProxyStore) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val requestBody = request.body?.let { peekRequestBody(it) }
         val start = System.currentTimeMillis()
+        val (viaProxy, proxyAddress) = currentProxy()
         return try {
             val response = chain.proceed(request)
             NetworkAudit.record(
@@ -58,6 +61,8 @@ class NetworkAuditInterceptor : Interceptor {
                     requestBody = requestBody,
                     status = response.code,
                     responseBody = peekResponseBody(response),
+                    viaProxy = viaProxy,
+                    proxyAddress = proxyAddress,
                 )
             )
             response
@@ -71,10 +76,19 @@ class NetworkAuditInterceptor : Interceptor {
                     status = 0,
                     responseBody = null,
                     error = error.message,
+                    viaProxy = viaProxy,
+                    proxyAddress = proxyAddress,
                 )
             )
             throw error
         }
+    }
+
+    /** 当前是否经代理（与 SettingsProxySelector 同判定：启用 + 地址非空 + 端口合法），返回标记与代理地址 */
+    private fun currentProxy(): Pair<Boolean, String?> {
+        val config = proxyStore.config.value
+        val via = config.enabled && config.host.isNotEmpty() && config.port in 1..65535
+        return via to if (via) "${config.host}:${config.port}" else null
     }
 
     /** 请求体可重复读（FormBody/MultipartBody），writeTo 不消费；超长截断（multipart 二进制） */

@@ -1,5 +1,6 @@
 package com.v2exnative.app.ui.audit
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -35,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -126,6 +129,8 @@ private fun AuditItem(entry: AuditEntry, onClick: () -> Unit) {
                     if (entry.status in 200..399) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.error,
             )
+            Spacer(Modifier.weight(1f))
+            ProxyChip(entry.viaProxy)
         }
         Spacer(Modifier.height(4.dp))
         Text(
@@ -136,6 +141,22 @@ private fun AuditItem(entry: AuditEntry, onClick: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+/** 是否经代理标识 chip：经代理 primary 色「代理」，直连次要色「直连」 */
+@Composable
+private fun ProxyChip(viaProxy: Boolean) {
+    Text(
+        text = if (viaProxy) "代理" else "直连",
+        fontSize = 11.sp,
+        color =
+            if (viaProxy) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+        fontWeight = FontWeight.Medium,
+        modifier =
+            Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(4.dp))
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+    )
 }
 
 /** 审计详情：头部时间·方法·状态与完整地址，Tab 分请求体 / 响应体；返回键（或顶栏箭头）回列表 */
@@ -183,6 +204,16 @@ fun AuditDetailScreen(navController: NavController) {
                     text = current.url,
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text =
+                        if (current.viaProxy) "经代理 ${current.proxyAddress.orEmpty()}"
+                        else "直连（未走代理）",
+                    fontSize = 12.sp,
+                    color =
+                        if (current.viaProxy) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             HorizontalDivider()
