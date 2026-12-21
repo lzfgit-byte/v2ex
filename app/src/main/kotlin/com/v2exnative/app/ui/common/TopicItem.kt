@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,21 +32,25 @@ import coil.compose.AsyncImage
 import com.v2exnative.core.model.Topic
 import com.v2exnative.core.model.Xna
 
-/** 节点标签 chip（base200 底、小字、点击进节点） */
+/** 节点标签 chip（base200 底、点击进节点）；尺寸与 OP 徽章/用户标签 chip 统一：
+ *  固定物理大小（10sp/12sp lineHeight + fontScale 补偿），不随系统字号放大 */
 @Composable
 fun NodeTagChip(
     title: String,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val scale = context.resources.configuration.fontScale.coerceAtLeast(0.5f)
     Text(
         text = title,
-        fontSize = 12.sp,
+        fontSize = 10.sp * (1f / scale),
+        lineHeight = 12.sp * (1f / scale),
         color = MaterialTheme.colorScheme.onSurface,
         modifier =
             modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(4.dp))
                 .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                .padding(horizontal = 6.dp, vertical = 2.dp),
+                .padding(horizontal = 6.dp, vertical = 1.dp),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
