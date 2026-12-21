@@ -46,6 +46,23 @@ class ImgurUploadStore(context: Context) {
         val time = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date())
         val updated = (listOf(ImgurUpload(time, link)) + _items.value).take(MAX_ITEMS)
         _items.value = updated
+        persist(updated)
+    }
+
+    /** 删除单条记录（直链 + 时间匹配），即时持久化 */
+    fun remove(target: ImgurUpload) {
+        val updated = _items.value.filterNot { it.link == target.link && it.time == target.time }
+        if (updated.size == _items.value.size) return
+        _items.value = updated
+        persist(updated)
+    }
+
+    fun clear() {
+        _items.value = emptyList()
+        prefs.edit().remove("uploads").apply()
+    }
+
+    private fun persist(updated: List<ImgurUpload>) {
         val array = JSONArray()
         updated.forEach { item ->
             array.put(
@@ -56,11 +73,6 @@ class ImgurUploadStore(context: Context) {
             )
         }
         prefs.edit().putString("uploads", array.toString()).apply()
-    }
-
-    fun clear() {
-        _items.value = emptyList()
-        prefs.edit().remove("uploads").apply()
     }
 
     private companion object {
