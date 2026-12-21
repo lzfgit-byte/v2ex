@@ -902,7 +902,7 @@ private fun ReplyComposerOverlay(
                 // 不立即清空输入：发送成功后面板随 onSend 成功收起（输入态重置）；
                 // 失败时保留内容便于修改重发
                 PrimaryPillButton(
-                    text = if (replying) "Sending" else "Send",
+                    text = if (replying) "发送中" else "发送",
                     enabled = !replying && canSend,
                     onClick = { onSend(plainOf(editText.editableText).trim()) },
                 )
