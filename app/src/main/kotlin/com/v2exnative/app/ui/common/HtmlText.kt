@@ -106,7 +106,10 @@ fun HtmlText(
 ) {
     val context = LocalContext.current
     // 占位图跟字一样大（随字号缩放）：加载完成前不再占整块空白
-    val imageGetter = remember(context, fontSize) { WebImageGetter(context, fontSize.value * 1.2f) }
+    val imageGetter =
+        remember(context, fontSize) {
+            WebImageGetter(context, fontSize.value * 1.2f, fontSize.value * EMOTICON_INLINE_SCALE)
+        }
     var imageVersion by remember(html) { mutableStateOf(0) }
     // 经典表情文本码替换为 img（站点 HTML 只输出文本码，渲染层补图）
     val renderedHtml = remember(html) { renderEmoticons(html) }
@@ -540,6 +543,7 @@ object SharedImageCache {
 class WebImageGetter(
     private val context: Context,
     private val placeholderDp: Float = 20f,
+    private val emoticonDp: Float = 20f,
 ) : Html.ImageGetter {
 
     private val okHttp by lazy {
@@ -594,7 +598,10 @@ class WebImageGetter(
             )
         if (id == 0) return null
         val drawable = context.getDrawable(id) ?: return null
-        drawable.setBounds(0, 0, drawable.intrinsicWidth, drawable.intrinsicHeight)
+        // 内联按字号缩放（随字号、方形 bounds）：不再用原生 64px 撑高行
+        val side =
+            (emoticonDp * context.resources.displayMetrics.density).toInt().coerceAtLeast(12)
+        drawable.setBounds(0, 0, side, side)
         return drawable
     }
 

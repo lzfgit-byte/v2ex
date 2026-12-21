@@ -95,6 +95,7 @@ import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.v2exnative.app.theme.LocalV2exColors
 import com.v2exnative.app.ui.common.ErrorState
+import com.v2exnative.app.ui.common.EMOTICON_INLINE_SCALE
 import com.v2exnative.app.ui.common.EmojiPickerPanel
 import com.v2exnative.app.ui.common.FullScreenLoading
 import com.v2exnative.app.ui.common.SmileyIcon
@@ -754,7 +755,7 @@ private fun ReplyComposerOverlay(
             EditText(context).apply {
                 setBackgroundColor(0)
                 setPadding(0, 0, 0, 0)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, COMPOSER_FONT_SP)
                 setTextColor(fgColor.toAndroidColor())
                 hint = if (append) "添加附言" else "发送你的评论"
                 gravity = Gravity.TOP or Gravity.START
@@ -787,7 +788,12 @@ private fun ReplyComposerOverlay(
         val at = caretAt()
         // 本地资产（随应用打包）：立即插真图，不下载不等待
         val drawable = context.getDrawable(resId)
-        drawable?.setBounds(0, 0, drawable.intrinsicWidth, drawable.intrinsicHeight)
+        // 内联图标按字号缩放（与渲染层同倍数），与输入框文字协调
+        val iconSide =
+            (COMPOSER_FONT_SP * EMOTICON_INLINE_SCALE * context.resources.displayMetrics.density)
+                .toInt()
+                .coerceAtLeast(12)
+        drawable?.setBounds(0, 0, iconSide, iconSide)
         val side = (16 * context.resources.displayMetrics.density).toInt()
         val piece = SpannableStringBuilder(EMOTICON_PLACEHOLDER.toString())
         piece.setSpan(
@@ -928,6 +934,9 @@ private fun plainOf(edit: Editable, start: Int, end: Int): String {
 
 /** 富编辑占位符字符：一个字符对应一个经典表情 ImageSpan（发送时纯文本保持码形态） */
 private const val EMOTICON_PLACEHOLDER = '\uFFFC'
+
+/** 输入富编辑字号（sp）：内联表情图标按同倍数随字号缩放 */
+private const val COMPOSER_FONT_SP = 15f
 
 /** Compose 颜色转 Android color int（避免依赖 toColorInt 扩展） */
 private fun Color.toAndroidColor(): Int =

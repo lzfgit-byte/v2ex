@@ -41,7 +41,10 @@ import com.v2exnative.app.R
  * HTML 只输出文本码，渲染层用 [renderEmoticons] 把码替换为本地 drawable 的 img 标签；
  * 发送形态保持文本码（站点 content_rendered 原样保留码、不渲染为图）。
  */
-/** 经典表情：文本码 + 本地 drawable（随应用打包，内联约 24dp 清晰） */
+/** 内联经典表情高度相对字号的倍数：渲染层与输入框内联图标按此缩放（替代原生 64px，与文字协调） */
+const val EMOTICON_INLINE_SCALE = 1.3f
+
+/** 经典表情：文本码 + 本地 drawable（随应用打包，内联按字号缩放清晰） */
 data class ClassicEmoticon(val code: String, val resId: Int, val name: String)
 
 val classicEmoticons =
