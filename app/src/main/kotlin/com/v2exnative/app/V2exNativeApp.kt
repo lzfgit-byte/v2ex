@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -110,23 +111,35 @@ private fun FloatingTabBar(
         Modifier.fillMaxWidth()
             .padding(horizontal = 20.dp)
             .padding(top = 2.dp, bottom = 10.dp)
-            .shadow(6.dp, capsuleShape)
+            .shadow(8.dp, capsuleShape)
             .clip(capsuleShape)
             .background(MaterialTheme.colorScheme.surface)
-            .height(56.dp)
+            .height(52.dp)
     ) {
         Row(Modifier.fillMaxSize()) {
             TabItem(
                 selected = selectedRoute == "home",
                 onClick = { onSwitch("home") },
-                icon = { tint -> Icon(Icons.Default.Home, contentDescription = "首页", tint = tint) },
+                icon = { tint ->
+                    Icon(
+                        Icons.Default.Home,
+                        contentDescription = "首页",
+                        tint = tint,
+                        modifier = Modifier.size(28.dp),
+                    )
+                },
             )
             TabItem(
                 selected = selectedRoute == "profile",
                 onClick = { onSwitch("profile") },
                 icon = { tint ->
                     Box {
-                        Icon(Icons.Default.Person, contentDescription = "我的", tint = tint)
+                        Icon(
+                            Icons.Default.Person,
+                            contentDescription = "我的",
+                            tint = tint,
+                            modifier = Modifier.size(28.dp),
+                        )
                         if (hasUnread) {
                             RedDot(Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = 1.dp))
                         }
