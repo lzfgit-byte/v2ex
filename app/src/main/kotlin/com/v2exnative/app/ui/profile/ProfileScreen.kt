@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AccountTree
+import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Drafts
@@ -69,7 +70,7 @@ import com.v2exnative.core.model.Profile
 /**
  * 「我的」页（对齐 V2Fun Profile）：用户信息卡 + 图标菜单列表。
  * 登录态入口：节点收藏 / 主题收藏 / 特别关注 / 未读提醒（带未读红点与计数）；
- * 通用入口：历史最热 / 最近浏览 / 节点导航 / 社区排行 / 屏蔽规则 / 网络代理。
+ * 通用入口：历史最热 / 最近浏览 / 节点导航 / 社区排行 / 屏蔽规则 / 网络代理 / 网络审计。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -208,6 +209,11 @@ fun ProfileScreen(
                     icon = Icons.Default.Public,
                     title = "网络代理",
                     onClick = { navController.navigate("proxy") },
+                )
+                MenuRow(
+                    icon = Icons.Default.Analytics,
+                    title = "网络审计",
+                    onClick = { navController.navigate("audit") },
                 )
             }
 
