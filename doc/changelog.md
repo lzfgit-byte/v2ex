@@ -4,6 +4,20 @@
 
 ---
 
+### 2026-12-21 19:13 · `c1ba202` chore: 0.1.3 release 包重打并推送下载目录
+
+- 基于 `c1ba202` 重打 `v2ex-native-v0.1.3-release.apk`（约 12 MB），aapt2 校验 versionCode=4 /
+  versionName=0.1.3；平板覆盖安装调试真机验证；推送手机 `/sdcard/Download/` 与 PC 下载目录，
+  移除旧 0.1.2 包。
+
+### 2026-12-21 19:10 · `846350b` fix: 状态栏颜色跟随主题背景(亮白/暗), 不再系统默认灰
+
+- 主题只自定义 windowBackground，statusBarColor 继承系统 Material Light 默认灰、顶部状态栏灰与
+  白色内容不齐：改运行时按 darkTheme 设 window.statusBarColor 跟随主题背景 base100
+  （亮 #FFFFFF / 暗 #262626）。
+- 真机验证：平板覆盖安装后亮色顶部状态栏白、与内容一致；切系统夜间模式复验状态栏与内容同深灰、
+  图标色自动随变；验证后恢复亮色。
+
 ### 2026-12-21 19:05 · `49dde9b` chore: 0.1.2 release 包重打并推送下载目录
 
 - 基于 `49dde9b` 重打 `v2ex-native-v0.1.2-release.apk`（约 12 MB），aapt2 校验 versionCode=3 /

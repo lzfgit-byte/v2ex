@@ -35,6 +35,9 @@
 
 暗色由系统主题或设置切换（设置 → 主题模式），令牌随 `darkTheme` 取值。
 
+- 状态栏：颜色跟随主题背景 base100（亮 `#FFFFFF` / 暗 `#262626`），运行时按 `darkTheme`
+  设 `window.statusBarColor`；主题未设时继承系统 Material Light 默认灰、与白色内容不齐。
+
 ### 1.2 字号 / 行高
 
 V2Fun 的字号档位（px）映射到 sp：
