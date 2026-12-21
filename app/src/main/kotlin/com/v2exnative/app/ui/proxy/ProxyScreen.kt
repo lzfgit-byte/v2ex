@@ -102,7 +102,6 @@ fun ProxyScreen(
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("代理地址") },
                         placeholder = { Text("127.0.0.1") },
-                        enabled = enabled,
                         singleLine = true,
                     )
                     OutlinedTextField(
@@ -111,7 +110,6 @@ fun ProxyScreen(
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("端口") },
                         placeholder = { Text("10808") },
-                        enabled = enabled,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     )
