@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -112,6 +113,17 @@ fun WriteScreen(
     }
 
     val pendingDup by viewModel.pendingDup.collectAsState()
+
+    // 图片上传回写：正文承载于 contentValue（选区），上传成功在光标处插入 markdown 图片语法
+    // 并同步 VM 内容（仅改 uiState.content 不回流输入框，表现为退出重进才显示）
+    val insertUploadedImage: (String) -> Unit = { link ->
+        val text = contentValue.text
+        val at = contentValue.selection.end.coerceIn(0, text.length)
+        val inserted = " ![img](" + link + ") "
+        val next = text.substring(0, at) + inserted + text.substring(at)
+        contentValue = TextFieldValue(text = next, selection = TextRange(at + inserted.length))
+        viewModel.onContentChange(next)
+    }
 
     // 存为草稿标题重复确认：更新既有记事本草稿 / 另新建一条
     pendingDup?.let { dup ->
@@ -288,7 +300,7 @@ fun WriteScreen(
                     },
                 )
                 Spacer(Modifier.width(8.dp))
-                ImageUploadButton(onUploaded = viewModel::appendImage, onError = viewModel::reportError)
+                ImageUploadButton(onUploaded = insertUploadedImage, onError = viewModel::reportError)
             }
 
             state.error?.let {

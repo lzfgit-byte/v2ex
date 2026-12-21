@@ -130,10 +130,7 @@ class WriteViewModel(
         persistIfDraft()
     }
 
-    /** 图片上传成功：以 Markdown 图片语法追加进正文（网页端与本应用均渲染为图） */
-    fun appendImage(link: String) {
-        onContentChange(_uiState.value.content + " ![img](" + link + ") ")
-    }
+
 
     fun reportError(message: String) {
         _uiState.update { it.copy(error = message) }
