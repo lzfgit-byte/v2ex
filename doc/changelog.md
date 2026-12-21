@@ -4,6 +4,21 @@
 
 ---
 
+### 2026-12-21 19:55 · `69c1e2e` chore: 0.1.11 release 包重打并推送下载目录
+
+- 基于 `69c1e2e` 重打 `v2ex-native-v0.1.11-release.apk`（约 12 MB），aapt2 校验 versionCode=12 /
+  versionName=0.1.11；平板覆盖安装调试真机验证；推送手机 `/sdcard/Download/` 与 PC 下载目录，
+  移除旧包。
+
+### 2026-12-21 19:54 · `7b2d8c6` fix: 首页滑动翻页切换 Tab 时 Tab 行自动滚动到可视区
+
+- Tab 行（非 lazy horizontalScroll）左右滑动翻页切到屏外 Tab 不跟随：加最小 scroll-into-view——
+  各 Tab 宽（onGloballyPositioned 测量）累加出选中项首尾，越可视区时 animateScrollTo 对齐左缘/
+  右缘、已可见不动；视口宽须在 horizontalScroll 之前测量（之后为无限宽内容节点，logcat 实测
+  2070px 内容宽致阈值永不触发）。
+- 真机验证：连续左滑 10 次到末 Tab「刚更新」，Tab 行自动滚动使其完整入可视区（右缘对齐）；
+  点按可视区 Tab 不移动。
+
 ### 2026-12-21 19:48 · `3eb676f` chore: 0.1.10 release 包重打并推送下载目录
 
 - 基于 `3eb676f` 重打 `v2ex-native-v0.1.10-release.apk`（约 12 MB），aapt2 校验 versionCode=11 /
