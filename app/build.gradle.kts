@@ -12,8 +12,8 @@ android {
         applicationId = "com.v2exnative"
         minSdk = 26
         targetSdk = 34
-        versionCode = 32
-        versionName = "0.1.31"
+        versionCode = 33
+        versionName = "0.1.32"
     }
 
     buildFeatures {
