@@ -16,6 +16,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,10 +63,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -73,14 +76,18 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -142,6 +149,25 @@ fun TopicDetailScreen(
     // 楼中楼：子回复紧跟父楼层缩进显示
     val replyNodes =
         remember(state.replies) { ReplyTree.flatten(ReplyTree.build(state.replies)) }
+
+    // 楼中楼连接线的父楼层映射：深度优先序中，深度 d 节点的父为最近一个深度 d-1 的节点
+    val parentOf =
+        remember(replyNodes) {
+            val map = mutableMapOf<Long, Long>()
+            val lastAtDepth = mutableMapOf<Int, Long>()
+            replyNodes.forEach { node ->
+                if (node.depth > 0) lastAtDepth[node.depth - 1]?.let { map[node.reply.id] = it }
+                lastAtDepth[node.depth] = node.reply.id
+                lastAtDepth.keys.filter { it > node.depth }.forEach { lastAtDepth.remove(it) }
+            }
+            map
+        }
+
+    // 各回复行在根坐标的位置（回收离屏时清除）与画布根位置：覆盖画布据此画头像间连接线
+    val rowRects = remember { mutableStateMapOf<Long, Rect>() }
+    val canvasRoot = remember { mutableStateOf(IntOffset.Zero) }
+    // 连接线颜色在 Composable 作用域取出（Canvas 的 DrawScope lambda 内不可读 MaterialTheme）
+    val connectorColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
 
     // 滚动接近底部时自动加载下一页回复
     LaunchedEffect(listState) {
@@ -234,6 +260,48 @@ fun TopicDetailScreen(
 
             else -> {
                 Box(Modifier.padding(padding).fillMaxSize()) {
+                    // 楼中楼连接线覆盖画布：画在列表底下，端点被不透明头像盖住，
+                    // 视觉上自子回复头像引出、接到被回复楼层的头像
+                    Canvas(
+                        modifier =
+                            Modifier.fillMaxSize()
+                                .onGloballyPositioned { coordinates ->
+                                    val bounds = coordinates.boundsInRoot()
+                                    canvasRoot.value =
+                                        IntOffset(bounds.left.toInt(), bounds.top.toInt())
+                                }
+                    ) {
+                        val rootX = canvasRoot.value.x.toFloat()
+                        val rootY = canvasRoot.value.y.toFloat()
+                        replyNodes.forEach { node ->
+                            if (node.depth == 0) return@forEach
+                            val parentId = parentOf[node.reply.id] ?: return@forEach
+                            val childRect = rowRects[node.reply.id] ?: return@forEach
+                            val parentRect = rowRects[parentId] ?: return@forEach
+                            // 头像中心高度 = 行顶 + 10dp 上 padding + 30dp 头像一半
+                            val childAvatarLeft =
+                                childRect.left + (16 + node.depth.coerceAtMost(3) * 14).dp.toPx() -
+                                    rootX
+                            val childAvatarCenterY = childRect.top + 25.dp.toPx() - rootY
+                            val parentAvatarLeft =
+                                parentRect.left +
+                                    (16 + (node.depth - 1).coerceAtMost(3) * 14).dp.toPx() - rootX
+                            val parentAvatarCenterY = parentRect.top + 25.dp.toPx() - rootY
+                            // 竖段走父头像左缘内 4dp（同深度中间行的头像在其右侧，不遮挡）
+                            val vertX = parentAvatarLeft + 4.dp.toPx()
+                            val path =
+                                Path().apply {
+                                    moveTo(childAvatarLeft + 4.dp.toPx(), childAvatarCenterY)
+                                    lineTo(vertX, childAvatarCenterY)
+                                    lineTo(vertX, parentAvatarCenterY)
+                                }
+                            drawPath(
+                                path,
+                                connectorColor,
+                                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
+                            )
+                        }
+                    }
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
@@ -343,6 +411,9 @@ fun TopicDetailScreen(
                                 },
                                 onInternalLinkClick = { href ->
                                     handleInternalLink(href, navController, context)
+                                },
+                                onRowPosition = { id, rect ->
+                                    if (rect == null) rowRects.remove(id) else rowRects[id] = rect
                                 },
                             )
                             HorizontalDivider()
@@ -874,11 +945,12 @@ private fun ReplyItem(
     onReplyFloor: () -> Unit,
     onMemberClick: () -> Unit,
     onInternalLinkClick: (String) -> Unit,
+    onRowPosition: (Long, Rect?) -> Unit,
 ) {
     val indent = (16 + depth.coerceAtMost(3) * 14).dp
     var confirmThank by remember { mutableStateOf(false) }
-    // 引导线颜色在 Composable 作用域取出（drawBehind lambda 内不可读 MaterialTheme）
-    val guideLineColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+    // 行位置上报给覆盖画布画连接线；回收离屏时清除记录，避免按旧位置绘制
+    DisposableEffect(reply.id) { onDispose { onRowPosition(reply.id, null) } }
     Row(
         modifier =
             Modifier.fillMaxWidth()
@@ -889,19 +961,9 @@ private fun ReplyItem(
                         )
                     else Modifier
                 )
-                // 楼中楼前置引导线：贯穿整行高度（含上下 padding，行间分割线穿过不断裂）的纵向细线，
-                // 位于头像左侧缩进处，标记子回复的层级归属
-                .then(
-                    if (depth > 0)
-                        Modifier.drawBehind {
-                            drawRect(
-                                color = guideLineColor,
-                                topLeft = Offset(indent.toPx() - 10.dp.toPx(), 0f),
-                                size = Size(2.dp.toPx(), size.height),
-                            )
-                        }
-                    else Modifier
-                )
+                .onGloballyPositioned { coordinates ->
+                    onRowPosition(reply.id, coordinates.boundsInRoot())
+                }
                 .padding(start = indent, end = 16.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.Top,
     ) {
