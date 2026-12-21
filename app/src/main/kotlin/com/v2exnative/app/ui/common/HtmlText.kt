@@ -60,6 +60,7 @@ import androidx.core.text.HtmlCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.NavController
+import com.v2exnative.core.data.net.NetworkAuditInterceptor
 import com.v2exnative.core.data.net.V2exClient
 import com.v2exnative.core.data.V2ex
 import com.v2exnative.core.data.parse.ContentParser
@@ -350,11 +351,16 @@ fun ImageViewer(
 
 private const val SLIDE_DURATION_MS = 260
 
-/** 看图加载：按屏宽采样拉取原图（走应用代理设置） */
+/** 看图加载：按屏宽采样拉取原图（走应用代理设置）；命中缓存（看图器自拉过或内联已成功加载）直接复用不走网络 */
 private object ImageLoader {
+    /** 看图器自拉图缓存键后缀（内联缓存存限高小图，看图器缓存存按屏宽采样图） */
+    private const val VIEW_KEY_SUFFIX = "#view"
+
     private val client by lazy {
         OkHttpClient.Builder()
             .proxySelector(V2ex.client.proxySelector)
+            // 网络审计：图片请求也入审计（可对照放大是否产生新请求）
+            .addInterceptor(NetworkAuditInterceptor(V2ex.proxyStore))
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .build()
@@ -363,31 +369,42 @@ private object ImageLoader {
     suspend fun load(context: Context, url: String): Bitmap? =
         withContext(Dispatchers.IO) {
             if (url.startsWith("drawable://")) return@withContext localBitmap(context, url)
-            runCatching {
-                    client
-                        .newCall(
-                            Request.Builder()
-                                .url(url)
-                                .header("User-Agent", V2exClient.USER_AGENT)
-                                .get()
-                                .build()
-                        )
-                        .execute()
-                        .use { response ->
-                            if (!response.isSuccessful) return@use null
-                            val bytes = response.body?.bytes() ?: return@use null
-                            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                            val target = context.resources.displayMetrics.widthPixels
-                            var sample = 1
-                            while (bounds.outWidth > target * 2) sample *= 2
-                            BitmapFactory.Options()
-                                .apply { inSampleSize = sample }
-                                .let { opts -> BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) }
-                        }
-                }
-                .getOrNull()
+            // 命中缓存直接复用不再请求网络：#view 键为看图器自拉过；原键为正文/回复内联已成功加载的图
+            (cachedBitmap(url + VIEW_KEY_SUFFIX) ?: cachedBitmap(url))?.let { return@withContext it }
+            val fetched =
+                runCatching {
+                        client
+                            .newCall(
+                                Request.Builder()
+                                    .url(url)
+                                    .header("User-Agent", V2exClient.USER_AGENT)
+                                    .get()
+                                    .build()
+                            )
+                            .execute()
+                            .use { response ->
+                                if (!response.isSuccessful) return@use null
+                                val bytes = response.body?.bytes() ?: return@use null
+                                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                                val target = context.resources.displayMetrics.widthPixels
+                                var sample = 1
+                                while (bounds.outWidth > target * 2) sample *= 2
+                                BitmapFactory.Options()
+                                    .apply { inSampleSize = sample }
+                                    .let { opts -> BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) }
+                            }
+                    }
+                    .getOrNull()
+            // 入看图器缓存：再开或切回同张不再请求网络
+            if (fetched != null) {
+                SharedImageCache.put(url + VIEW_KEY_SUFFIX, BitmapDrawable(context.resources, fetched))
+            }
+            fetched
         }
+
+    /** 全局缓存取 Bitmap（内联图以 BitmapDrawable 入缓存） */
+    private fun cachedBitmap(url: String): Bitmap? = (SharedImageCache.get(url) as? BitmapDrawable)?.bitmap
 
     /** 本地 drawable → Bitmap（看图器显示本地表情） */
     private fun localBitmap(context: Context, url: String): Bitmap? {
@@ -577,6 +594,8 @@ class WebImageGetter(
     private val okHttp by lazy {
         OkHttpClient.Builder()
             .proxySelector(V2ex.client.proxySelector)
+            // 网络审计：内联图请求也入审计
+            .addInterceptor(NetworkAuditInterceptor(V2ex.proxyStore))
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .build()
