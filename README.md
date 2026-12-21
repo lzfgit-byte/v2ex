@@ -4,13 +4,6 @@ V2EX 的 Android 原生客户端（Kotlin + Jetpack Compose）。
 
 > 本应用抓取 V2EX 页面 HTML 并用 jsoup 解析，登录态靠 Cookie 会话维护（站点提供 REST API，本应用未使用）。
 
-## 致谢
-
-感谢以下两个项目的设计思路与功能参照（用户标签存储约定、楼中楼回复、UI 与功能集对齐目标等），谢谢 🙏
-
-- [V2Next](https://github.com/zyronon/V2Next)：V 站辅助工具，多项交互与功能约定参照自它
-- [V2Fun](https://github.com/liaoliao666/v2ex)：V2EX 第三方客户端，本应用功能集与 UI 的对齐目标
-
 ## 预览
 
 真机截图（v0.1.20）：首页信息流 / 「我的」页 / 帖子详情
@@ -204,3 +197,10 @@ adb shell run-as com.v2exnative cat shared_prefs/v2ex_cookies.xml
 - 应用仅抓取公开页面，不存储用户密码；登录态仅以 Cookie 形式持久化在本机。
 - 站点结构变化时，解析器（`core/data/parse`）是唯一需要修改的地方，UI 层不感知。
 - V2EX 对登录有速率限制：同一 IP 连续验证码失败多次后会暂时禁止登录（「短时间内登录尝试次数太多」），服务器 problem 文案会展示在登录页；验证码与 2FA 验证码需在设备上手动输入。
+
+## 致谢
+
+感谢以下两个项目的设计思路与功能参照（用户标签存储约定、楼中楼回复、UI 与功能集对齐目标等），谢谢 🙏
+
+- [V2Next](https://github.com/zyronon/V2Next)：V 站辅助工具，多项交互与功能约定参照自它
+- [V2Fun](https://github.com/liaoliao666/v2ex)：V2EX 第三方客户端，本应用功能集与 UI 的对齐目标
