@@ -31,6 +31,7 @@
 - debug 包可 `run-as com.v2exnative cat shared_prefs/…` 直接读本地状态排查。
 - release 构建用 debug 签名（与已装调试包同签名，可直接覆盖安装）；release APK 推送到手机 `/sdcard/Download/` 供手动安装。
 - 验证码与 2FA 验证码在手机上手动输入（adb 输入丢大小写）；避免盲目重试验证码提交（V2EX 按 IP 限速登录）。
+- 测试发帖只向 sandbox 节点（https://www.v2ex.com/go/sandbox）发送主题，不发到其他节点。
 
 ## 功能范围
 
