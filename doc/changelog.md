@@ -4,6 +4,11 @@
 
 ---
 
+### 2026-12-21 18:55 · `f7e40ae` chore: release 包构建并推送下载目录
+
+- 基于 `f7e40ae`（含今日全部修复）构建 `v2ex-native-v0.1.0-release.apk`（约 12 MB）推送手机
+  `/sdcard/Download/` 供手动安装，PC 下载目录留一份；release 用 debug 签名可直接覆盖安装调试包。
+
 ### 2026-12-21 18:52 · `dc5cfc4` fix: 回复徽章固定尺寸紧凑 chip
 
 - 回复行 OP/MOD/PRO 徽章原用 sp 字号（行高随系统字号放大，大字号手机上 chip 被撑到与头像
