@@ -4,6 +4,15 @@
 
 ---
 
+### 2026-12-21 21:16 · `f23b954` docs: README 开头致谢 V2Next/V2Fun, 入库真机截图作预览展示
+
+- README 开头加「致谢」：感谢 [V2Next](https://github.com/zyronon/V2Next)（交互与功能约定参照）与
+  [V2Fun](https://github.com/liaoliao666/v2ex)（功能集与 UI 对齐目标）。
+- 加「预览」章节：首页信息流 / 「我的」页 / 帖子详情三张真机截图（v0.1.20）入库 `doc/images/`
+  并在 README 并排展示。
+- 同轮创建 GitHub Release `v0.1.20`（tag 于 `f23b954`），上传 `v2ex-native-v0.1.20-release.apk`
+  （约 12 MB）为附件。
+
 ### 2026-12-21 21:11 · `c25d13a` chore: 0.1.20 release 包重打并推送下载目录
 
 - 基于 `c25d13a` 重打 `v2ex-native-v0.1.20-release.apk`（约 12 MB），aapt2 校验 versionCode=21 /
