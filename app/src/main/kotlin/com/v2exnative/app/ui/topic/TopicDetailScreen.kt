@@ -131,6 +131,8 @@ fun TopicDetailScreen(
             factory = vmFactory { TopicDetailViewModel(topicId) },
         )
     val state by viewModel.uiState.collectAsState()
+    // 登录态（自帖判定：发帖人是自己时隐藏感谢按钮）：profileStore 随响应解析实时刷新
+    val profile by V2ex.client.profileStore.profile.collectAsState()
     val context = LocalContext.current
     val listState = rememberLazyListState()
     var composing by remember { mutableStateOf(false) }
@@ -206,9 +208,12 @@ fun TopicDetailScreen(
         },
         bottomBar = {
             val topic = state.topic ?: return@Scaffold
+            // 发帖人是自己：隐藏感谢按钮（自己的帖无需感谢）
+            val self = profile?.username == topic.member?.username
             if (!composing) {
                 TopicActionBar(
                     topic = topic,
+                    showThank = !self,
                     onScrollTop = { scope.launch { listState.scrollToItem(0) } },
                     onReply = {
                         composing = true
@@ -310,8 +315,7 @@ fun TopicDetailScreen(
                         contentPadding = PaddingValues(bottom = 12.dp),
                     ) {
                         state.topic?.let { topic ->
-                            val self =
-                                V2ex.client.profileStore.profile.value?.username == topic.member?.username
+                            val self = profile?.username == topic.member?.username
                             item {
                                 TopicHeader(
                                     topic = topic,
@@ -602,6 +606,7 @@ private fun SupplementCard(supplement: Supplement, index: Int) {
 @Composable
 private fun TopicActionBar(
     topic: Topic,
+    showThank: Boolean = true,
     onScrollTop: () -> Unit,
     onReply: () -> Unit,
     onMemberClick: () -> Unit,
@@ -672,14 +677,17 @@ private fun TopicActionBar(
                     modifier = Modifier.size(24.dp),
                 )
             }
-            CountBadge(count = topic.thanks) {
-                // 感谢：未感谢红边框空心、已感谢红色实心（对齐站点感谢心形）
-                Icon(
-                    if (topic.thanked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                    contentDescription = "感谢",
-                    tint = LocalV2exColors.current.heart,
-                    modifier = Modifier.clickable(onClick = onThank).size(24.dp),
-                )
+            // 发帖人是自己时隐藏感谢按钮（自己的帖无需感谢）
+            if (showThank) {
+                CountBadge(count = topic.thanks) {
+                    // 感谢：未感谢红边框空心、已感谢红色实心（对齐站点感谢心形）
+                    Icon(
+                        if (topic.thanked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = "感谢",
+                        tint = LocalV2exColors.current.heart,
+                        modifier = Modifier.clickable(onClick = onThank).size(24.dp),
+                    )
+                }
             }
             CountBadge(count = topic.likes) {
                 Icon(
