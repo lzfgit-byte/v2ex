@@ -4,6 +4,19 @@
 
 ---
 
+### 2026-12-21 22:08 · `bc24b75` chore: 版本号递增 0.1.25/code 26, release 包推送下载目录
+
+- versionCode 25→26、versionName 0.1.24→0.1.25；重打 `v2ex-native-v0.1.25-release.apk`（约 12 MB），
+  校验 versionCode=26 / versionName=0.1.25；平板覆盖安装调试真机验证；推送平板 `/sdcard/Download/`
+  与 PC 下载目录，移除旧包。本轮未发 GitHub Release（约定：仅用户明确要求时发布）。
+
+### 2026-12-21 22:08 · `fc8b656` feat: 发帖人是自己时隐藏帖子感谢按钮(登录态随响应实时刷新)
+
+- 帖子详情底部操作条：登录用户名与发帖人相同时隐藏感谢心形按钮（自己的帖无需感谢）；
+  登录态改 collectAsState 收集 profileStore，随响应解析实时刷新；回复行感谢不受影响。
+- 真机验证：自发帖（asdhak 沙盒帖）底栏无感谢心形（回顶/收藏/回复/头像仍在）；
+  他人主题（nomisk）底栏感谢心形照常显示；回复行心形不变。
+
 ### 2026-12-21 22:06 · `8aaeb4c` chore: 发布 GitHub Release v0.1.24 并上传 release 包
 
 - 用户明确要求下创建 GitHub Release `v0.1.24`，上传基于 `8aaeb4c` 构建的
