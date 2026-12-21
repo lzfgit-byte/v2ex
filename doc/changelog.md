@@ -4,6 +4,20 @@
 
 ---
 
+### 2026-12-21 19:24 · `fdfe997` chore: 0.1.5 release 包重打并推送下载目录
+
+- 基于 `fdfe997` 重打 `v2ex-native-v0.1.5-release.apk`（约 12 MB），aapt2 校验 versionCode=6 /
+  versionName=0.1.5；平板覆盖安装调试真机验证；推送手机 `/sdcard/Download/` 与 PC 下载目录，
+  移除旧包。
+
+### 2026-12-21 19:23 · `2ef45d6` feat: 审计条目点进详情页, Tab 分请求体/响应体, 返回键回列表
+
+- 审计列表条目由内联展开改跳转新页「请求详情」（路由 auditDetail、选中条目经内存 holder 传递
+  防索引漂移）：头部时间·方法·状态与完整地址，TabRow 分「请求体」「响应体」两个 Tab、内容区
+  纵向滚动，失败条目响应体 Tab 红字显示错误；返回键（或顶栏箭头）回列表。
+- 真机验证：点条目进详情页、请求体 Tab GET 呈「（无请求体）」、切响应体 Tab 完整 HTML 响应；
+  返回键回审计列表。
+
 ### 2026-12-21 19:21 · `81a47e0` chore: 0.1.4 release 包重打并推送下载目录
 
 - 基于 `81a47e0` 重打 `v2ex-native-v0.1.4-release.apk`（约 12 MB），aapt2 校验 versionCode=5 /
