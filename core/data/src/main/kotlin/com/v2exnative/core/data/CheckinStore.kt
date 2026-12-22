@@ -1,6 +1,7 @@
 package com.v2exnative.core.data
 
 import android.content.Context
+import com.v2exnative.core.data.parse.MemberParser
 import com.v2exnative.core.model.ActivityBar
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +23,14 @@ class CheckinStore(context: Context) {
     /** 侧栏签到进度条（响应钩子刷新，内存态；退出登录清除） */
     private val _activityBar = MutableStateFlow<ActivityBar?>(null)
     val activityBar: StateFlow<ActivityBar?> = _activityBar.asStateFlow()
+
+    /** 活跃度进度条填充档位色表（从页面链接样式表解析，非固定；解析失败用内置兜底） */
+    private val _tierColors = MutableStateFlow(MemberParser.FALLBACK_TIER_COLORS)
+    val tierColors: StateFlow<Map<String, String>> = _tierColors.asStateFlow()
+
+    fun updateTierColors(colors: Map<String, String>) {
+        if (colors.isNotEmpty()) _tierColors.value = colors
+    }
 
     fun updateActivityBar(bar: ActivityBar) {
         _activityBar.value = bar

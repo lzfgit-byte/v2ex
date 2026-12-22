@@ -346,7 +346,11 @@ private fun ProfileCard(
     activity: ActivityBar?,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+        Column(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .padding(PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 6.dp))
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AsyncImage(
                     model = profile.avatar,
@@ -443,8 +447,8 @@ private fun ProfileCard(
                     Text(themeMode.label, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            // 侧栏活跃度进度条（#member-activity，与签到无关）：轨道浅灰、填充取站点档位颜色，旁标百分比
+            Spacer(Modifier.height(4.dp))
+            // 侧栏活跃度进度条（#member-activity，与签到无关）：轨道浅灰、填充档位色从页面样式表解析，旁标百分比
             activity?.let { bar ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -458,7 +462,11 @@ private fun ProfileCard(
                             Modifier.fillMaxWidth(bar.percent / 100f)
                                 .height(4.dp)
                                 .clip(RoundedCornerShape(2.dp))
-                                .background(Color(android.graphics.Color.parseColor(bar.colorHex)))
+                                .background(
+                                    // 颜色自页面样式表解析：异常兜底深色，避免简写/非法值崩溃
+                                    runCatching { Color(android.graphics.Color.parseColor(bar.colorHex)) }
+                                        .getOrDefault(Color(0xFF333333))
+                                )
                         )
                     }
                     Spacer(Modifier.width(8.dp))

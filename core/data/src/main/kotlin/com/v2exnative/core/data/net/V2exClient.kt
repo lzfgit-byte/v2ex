@@ -394,9 +394,12 @@ class V2exClient(
                     document.selectFirst("#Rightbar .light-toggle") != null
             if (hasProfile) {
                 MemberParser.parseProfile(document)?.let(profileStore::update)
-                // 侧栏签到进度条：随登录态在响应钩子刷新（区块存在才更新）
+                // 侧栏活跃度进度条：随登录态在响应钩子刷新（区块存在才更新）；
+                // 档位色非固定：从页面链接样式表解析（href 变化才重拉一次）
                 checkinStore?.let { store ->
-                    MemberParser.parseActivityBar(document)?.let(store::updateActivityBar)
+                    refreshActivityTierColors(document, store)
+                    MemberParser.parseActivityBar(document, store.tierColors.value)
+                        ?.let(store::updateActivityBar)
                 }
             } else if (
                 document.selectFirst("#Top div.tools > a:nth-child(3)")
@@ -423,6 +426,26 @@ class V2exClient(
         }
 
         return document
+    }
+
+    /** 活跃度进度条档位色样式表地址：变化才重拉一次 */
+    private var activityCssHref: String? = null
+
+    /** 从页面链接样式表解析活跃度进度条填充档位色表（站点颜色非固定）；失败保留内置兜底 */
+    private fun refreshActivityTierColors(document: Document, store: CheckinStore) {
+        val href = document.selectFirst("link[rel=stylesheet]")?.attr("href")
+        if (href.isNullOrEmpty() || href == activityCssHref) return
+        activityCssHref = href
+        val cssText =
+            runCatching {
+                val url = URI(document.baseUri()).resolve(href).toString()
+                okHttp
+                    .newCall(Request.Builder().url(url).header("User-Agent", USER_AGENT).get().build())
+                    .execute()
+                    .use { response -> if (!response.isSuccessful) "" else response.body?.string().orEmpty() }
+            }
+                .getOrDefault("")
+        store.updateTierColors(MemberParser.extractActivityTierColors(cssText))
     }
 
     companion object {

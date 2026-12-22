@@ -920,6 +920,18 @@ class ParserTest {
     }
 
     @Test
+    fun `extract activity tier colors from stylesheet text`() {
+        val css =
+            ".member-activity-bar{width:250px;background-color:#f0f0f0;height:3px}" +
+                ".member-activity-half{height:3px;background-color:#7ec222}" +
+                ".member-activity-done{height:3px;background-color:#333}"
+        val colors = MemberParser.extractActivityTierColors(css)
+        assertEquals("#7ec222", colors["half"])
+        assertEquals("#333333", colors["done"])
+        assertNull(colors["start"])
+    }
+
+    @Test
     fun `parse daily reward from balance history amount column`() {
         val html =
             """

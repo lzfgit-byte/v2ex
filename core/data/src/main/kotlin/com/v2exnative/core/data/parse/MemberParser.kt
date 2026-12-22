@@ -45,8 +45,21 @@ object MemberParser {
         return extractBalance(element?.html())
     }
 
-    /** 侧栏签到进度条：填充 div 内联宽度百分比 + 填充档位类对应颜色（站点 CSS：done/almost/half/fourth/start） */
-    fun parseActivityBar(document: Document): ActivityBar? {
+    /** 侧栏活跃度进度条填充档位色兜底（页面样式表解析失败时用站点内置档位色） */
+    val FALLBACK_TIER_COLORS =
+        mapOf(
+            "done" to "#333333",
+            "almost" to "#FFA800",
+            "half" to "#7EC222",
+            "fourth" to "#A9DE62",
+            "start" to "#CCCCCC",
+        )
+
+    /** 侧栏活跃度进度条：填充 div 内联宽度百分比 + 填充档位色（色表从页面链接样式表解析，非固定） */
+    fun parseActivityBar(
+        document: Document,
+        tierColors: Map<String, String> = FALLBACK_TIER_COLORS,
+    ): ActivityBar? {
         val fill = document.selectFirst("#member-activity .member-activity-bar > div") ?: return null
         val percent =
             Regex("width\\s*:\\s*(\\d+(?:\\.\\d+)?)%")
@@ -58,15 +71,21 @@ object MemberParser {
                 .split(' ')
                 .firstOrNull { it.startsWith("member-activity-") }
                 ?.removePrefix("member-activity-")
-        val colorHex =
-            when (tier) {
-                "almost" -> "#FFA800"
-                "half" -> "#7EC222"
-                "fourth" -> "#A9DE62"
-                "start" -> "#CCCCCC"
-                else -> "#333333"
-            }
+        val colorHex = tierColors[tier.orEmpty()] ?: FALLBACK_TIER_COLORS["done"] ?: "#333333"
         return ActivityBar(percent.coerceIn(0, 100), colorHex)
+    }
+
+    /** 样式表文本解析档位色表：.member-activity-<tier>{...background-color:#hex...}（站点颜色非固定，随样式表变化） */
+    fun extractActivityTierColors(cssText: String): Map<String, String> =
+        Regex("""\.member-activity-(done|almost|half|fourth|start)\s*\{[^}]*?background-color\s*:\s*(#[0-9a-fA-F]{3,8})""")
+            .findAll(cssText)
+            .associate { match -> match.groupValues[1] to normalizeColorHex(match.groupValues[2]) }
+
+    /** 三位简写 hex 扩为六位（android Color.parseColor 仅支持六位/八位） */
+    private fun normalizeColorHex(hex: String): String {
+        val match = Regex("^#([0-9a-fA-F])([0-9a-fA-F])([0-9a-fA-F])$").find(hex) ?: return hex
+        val (r, g, b) = match.destructured
+        return "#$r$r$g$g$b$b"
     }
 
     private fun String?.digitsOrNull(): Int? =
