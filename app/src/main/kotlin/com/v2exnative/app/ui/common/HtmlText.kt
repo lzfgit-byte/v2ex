@@ -40,7 +40,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -106,7 +105,6 @@ fun HtmlText(
     textColor: Color = Color.Unspecified,
     linkColor: Color = MaterialTheme.colorScheme.primary,
     onInternalLinkClick: ((String) -> Unit)? = null,
-    onLongPress: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     // 缺省站内路由：同名地址进对应屏、外链交浏览器；调用方可覆盖
@@ -142,8 +140,6 @@ fun HtmlText(
                 }
                 .getOrNull()
         }
-    val currentLongPress by rememberUpdatedState(onLongPress)
-
     LaunchedEffect(renderedHtml) {
         val urls = imageGetter.extractUrls(renderedHtml)
         // 逐张预取：每成功一张 bump 一次版本重渲染，先好的先显示；
@@ -165,12 +161,6 @@ fun HtmlText(
                 }
                 setLinkTextColor(linkColor.toAndroidColor())
                 movementMethod = LinkMovementMethod.getInstance()
-                // View 级长按：不受 LinkMovementMethod / 图链消费影响，正文区长按也能触发调用方回调
-                isLongClickable = onLongPress != null
-                setOnLongClickListener {
-                    currentLongPress?.invoke()
-                    true
-                }
             }
         },
         update = { textView ->
