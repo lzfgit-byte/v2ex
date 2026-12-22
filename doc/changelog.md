@@ -4,6 +4,20 @@
 
 ---
 
+### 2026-12-22 20:28 · `9283b18` chore: 版本号递增 0.1.45/code 46, release 包推送下载目录
+
+- versionCode 45→46、versionName 0.1.44→0.1.45；重打 `v2ex-native-v0.1.45-release.apk`
+  （约 12 MB），校验 versionCode=46 / versionName=0.1.45；推送平板 `/sdcard/Download/` 与 PC
+  下载目录，移除旧包。本轮未发 GitHub Release（约定：仅用户明确要求时发布）。
+
+### 2026-12-22 20:28 · `4362663` feat: 活跃度进度条档位色从页面样式表解析, 用户卡内间距收紧
+
+- 活跃度进度条填充档位色不再硬编码：从页面链接样式表解析 `.member-activity-<tier>` 的
+  background-color（href 变化才重拉一次），三位简写 hex 扩为六位（android Color.parseColor
+  仅支持六位/八位，修复启动即崩的 Unknown color），解析失败兜底内置档位色、UI 层再兜底。
+- 用户卡内进度条上下间距收紧：上 spacer 10dp→4dp、卡底 padding 16dp→6dp。
+- 真机验证：0.1.45 启动正常，用户卡底部进度条与 100% 标签间距收紧；下载目录替换。
+
 ### 2026-12-22 20:21 · `4d23c19` chore: 版本号递增 0.1.44/code 45, release 包推送下载目录
 
 - versionCode 44→45、versionName 0.1.43→0.1.44；重打 `v2ex-native-v0.1.44-release.apk`
