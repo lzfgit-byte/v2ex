@@ -144,7 +144,8 @@ class ProfileViewModel(private val settingsRepository: SettingsRepository) : Vie
             part.trim().takeWhile { it.isDigit() }.toIntOrNull()
         }
 
-    /** GitHub Releases latest：仓库 lzfgit-byte/v2ex；tag_name / html_url 正则提取免引 JSON 库 */
+    /** GitHub Releases latest：仓库 lzfgit-byte/v2ex；web /latest 302 到 tag 页取最终地址
+     *  （REST API 无令牌共享出口 IP 易 403 限流，web 页不限流） */
     private object GitHubReleases {
         private val client by lazy {
             OkHttpClient.Builder()
@@ -157,16 +158,14 @@ class ProfileViewModel(private val settingsRepository: SettingsRepository) : Vie
         fun latest(): Pair<String, String>? {
             val request =
                 Request.Builder()
-                    .url("https://api.github.com/repos/lzfgit-byte/v2ex/releases/latest")
+                    .url("https://github.com/lzfgit-byte/v2ex/releases/latest")
                     .header("User-Agent", V2exClient.USER_AGENT)
                     .get()
                     .build()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return null
-                val text = response.body?.string() ?: return null
-                val tag = Regex("\"tag_name\"\\s*:\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1)
-                    ?: return null
-                val url = Regex("\"html_url\"\\s*:\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1)
+                val url = response.request.url.toString()
+                val tag = Regex("/releases/tag/([^/?#]+)").find(url)?.groupValues?.get(1)
                     ?: return null
                 return tag to url
             }
