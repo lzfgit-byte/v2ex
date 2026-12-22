@@ -12,6 +12,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowInsetsControllerCompat
+import com.v2exnative.app.checkin.AutoCheckin
 import com.v2exnative.app.settings.SettingsRepository
 import com.v2exnative.app.settings.ThemeMode
 import com.v2exnative.app.theme.V2exNativeTheme
@@ -28,8 +29,12 @@ class MainActivity : ComponentActivity() {
         val settingsRepository = SettingsRepository(this)
         handleDeepLink(intent)
         // 启动即恢复登录态（cookie 绑定边缘主机，需探测续用）；不阻塞 UI，
-        // 恢复完成后 baseUrl 切到会话主机，后续请求保持登录会话
-        lifecycleScope.launch { V2ex.client.resumeSession() }
+        // 恢复完成后 baseUrl 切到会话主机，后续请求保持登录会话；
+        // 恢复完成后补启动自动签到（今日未签到才签到，静默不打扰）
+        lifecycleScope.launch {
+            V2ex.client.resumeSession()
+            AutoCheckin.runOnLaunch(this@MainActivity)
+        }
         // 启动后台静默检查更新：不弹窗，有新版本时「我的」检查更新入口标红点
         lifecycleScope.launch { UpdateChecker.checkSilently() }
 
