@@ -31,13 +31,19 @@ object NotificationParser {
                     ?.let { Regex(",\\s(\\d+)\\)").find(it)?.groupValues?.get(1) }
 
             val links = actionTd.select("a")
-            val topic = links.getOrNull(1)?.let { TopicParser.parseTopicByATag(it) }
+            val topicLink = links.getOrNull(1)
+            val topic = topicLink?.let { TopicParser.parseTopicByATag(it) }
+            // 站点回复/提及通知的主题链接带 #reply 楼层锚点：定位用
+            val replyId =
+                topicLink?.attr("href")
+                    ?.let { Regex("#reply(\\d+)").find(it)?.groupValues?.get(1)?.toLongOrNull() }
 
             Notice(
                 id = id,
                 member = member,
                 topicId = topic?.id,
                 topicTitle = topic?.title,
+                replyId = replyId,
                 prevActionText = textAfterLink(links.getOrNull(0)),
                 nextActionText = textAfterLink(links.getOrNull(1)),
                 created = actionTd.selectFirst(".snow")?.text()?.trim(),

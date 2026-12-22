@@ -104,8 +104,13 @@ fun NotificationsScreen(
                             NoticeItem(
                                 notice = state.notices[index],
                                 onTopicClick = {
-                                    state.notices[index].topicId?.let {
-                                        navController.navigate("topic/$it")
+                                    val notice = state.notices[index]
+                                    notice.topicId?.let { tid ->
+                                        // 带回复楼层锚点跳转：帖子页定位到该楼并闪烁提示
+                                        val rid = notice.replyId
+                                        navController.navigate(
+                                            if (rid != null) "topic/$tid?reply=$rid" else "topic/$tid"
+                                        )
                                     }
                                 },
                                 onDelete = { viewModel.delete(state.notices[index]) },

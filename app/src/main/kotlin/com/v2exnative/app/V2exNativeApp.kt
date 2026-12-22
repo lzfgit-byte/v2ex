@@ -260,8 +260,9 @@ fun V2exNativeApp(settingsRepository: SettingsRepository) {
             }
             composable("profile") { ProfileScreen(navController, settingsRepository) }
             // 帖子进入/退出动画：推入从右滑入、返回从右滑出（原生层级感），前进离开向左滑出
+            // reply 可选参数：未读提醒跳转定位到对应回复楼层
             composable(
-                "topic/{topicId}",
+                "topic/{topicId}?reply={replyId}",
                 enterTransition = {
                     slideInHorizontally(initialOffsetX = { it }) + fadeIn(tween(TOPIC_TRANSITION_MS))
                 },
@@ -276,7 +277,8 @@ fun V2exNativeApp(settingsRepository: SettingsRepository) {
                 },
             ) { entry ->
                 val topicId = entry.arguments?.getString("topicId")?.toLongOrNull() ?: 0L
-                TopicDetailScreen(topicId, navController)
+                val replyId = entry.arguments?.getString("replyId")?.toLongOrNull()
+                TopicDetailScreen(topicId, navController, replyId)
             }
             composable("node/{nodeName}") { entry ->
                 val nodeName = entry.arguments?.getString("nodeName").orEmpty()

@@ -119,6 +119,8 @@ data class Notice(
     val member: MemberRef,
     val topicId: Long? = null,
     val topicTitle: String? = null,
+    /** 回复楼层锚点：主题链接 #reply 片段（数值为楼层号，未读提醒定位到该楼用） */
+    val replyId: Long? = null,
     /** 动作描述片段，如「感谢了」「提及了你」 */
     val prevActionText: String? = null,
     val nextActionText: String? = null,

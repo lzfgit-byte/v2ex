@@ -200,6 +200,7 @@ class ParserTest {
         assertEquals(9001L, notice.id)
         assertEquals("alice", notice.member.username)
         assertEquals(1001L, notice.topicId)
+        assertEquals(3L, notice.replyId)
         assertEquals("Test Topic", notice.topicTitle)
         assertEquals("感谢了", notice.prevActionText)
         assertEquals("的帖子", notice.nextActionText)

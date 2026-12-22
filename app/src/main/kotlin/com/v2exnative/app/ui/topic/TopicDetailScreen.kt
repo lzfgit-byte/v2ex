@@ -14,6 +14,8 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
@@ -133,6 +135,7 @@ import kotlin.math.min
 fun TopicDetailScreen(
     topicId: Long,
     navController: NavController,
+    replyId: Long? = null,
 ) {
     val viewModel: TopicDetailViewModel =
         viewModel(
@@ -183,6 +186,29 @@ fun TopicDetailScreen(
     val canvasRoot = remember { mutableStateOf(IntOffset.Zero) }
     // 连接线颜色在 Composable 作用域取出（Canvas 的 DrawScope lambda 内不可读 MaterialTheme）
     val connectorColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+
+    // 未读提醒跳转定位：回复列表加载后定位到目标楼层；目标可能在后页，
+    // 未找到且还有页时自动翻页直到找到或无更多。通知链接 #reply 片段是楼层号
+    // （非回复主键 id，主键为 r_ 大 id），按楼层号匹配
+    val targetIndex =
+        remember(replyNodes, replyId) {
+            if (replyId == null) -1 else replyNodes.indexOfFirst { it.reply.no?.toLong() == replyId }
+        }
+    LaunchedEffect(replyId, targetIndex, state.page, state.lastPage, state.loading) {
+        if (replyId != null && targetIndex < 0 && !state.loading && state.page > 0 && state.page < state.lastPage) {
+            viewModel.loadMore()
+        }
+    }
+    // 定位到目标楼层并闪烁几次提示（flashTarget 驱动对应行脉冲背景）
+    var flashTarget by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(replyId, targetIndex, state.topic) {
+        if (replyId != null && targetIndex >= 0) {
+            val topic = state.topic
+            val headerCount = if (topic != null) 4 + topic.supplements.size else 0
+            listState.scrollToItem(headerCount + targetIndex)
+            flashTarget = replyNodes[targetIndex].reply.id
+        }
+    }
 
     // 滚动接近底部时自动加载下一页回复
     LaunchedEffect(listState) {
@@ -418,6 +444,7 @@ fun TopicDetailScreen(
                                 reply = node.reply,
                                 depth = node.depth,
                                 hasParentReply = parentOf.containsKey(node.reply.id),
+                                highlight = flashTarget == node.reply.id,
                                 onShowParent = { offset ->
                                     // 气泡展示被回复的那条回复（树父楼层）：无上级则提示
                                     val parent =
@@ -1010,6 +1037,7 @@ private fun ReplyItem(
     reply: Reply,
     depth: Int = 0,
     hasParentReply: Boolean,
+    highlight: Boolean = false,
     onThank: () -> Unit,
     onReplyFloor: () -> Unit,
     onMemberClick: () -> Unit,
@@ -1018,6 +1046,16 @@ private fun ReplyItem(
     onRowPosition: (Long, Rect?) -> Unit,
 ) {
     val indent = (16 + depth.coerceAtMost(3) * 14).dp
+    // 定位闪烁提示：primary 色背景脉冲三次渐隐（未读提醒跳转定位时）
+    val pulseAlpha = remember { Animatable(0f) }
+    LaunchedEffect(highlight) {
+        if (highlight) {
+            repeat(3) {
+                pulseAlpha.animateTo(0.28f, tween(160))
+                pulseAlpha.animateTo(0f, tween(260))
+            }
+        }
+    }
     var confirmThank by remember { mutableStateOf(false) }
     // 行根位置与气泡按钮的行内锚点：气泡锚定按钮位置弹出
     var rowRoot by remember { mutableStateOf(IntOffset.Zero) }
@@ -1034,6 +1072,7 @@ private fun ReplyItem(
                         )
                     else Modifier
                 )
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = pulseAlpha.value))
                 .onGloballyPositioned { coordinates ->
                     val bounds = coordinates.boundsInRoot()
                     rowRoot = IntOffset(bounds.left.toInt(), bounds.top.toInt())
