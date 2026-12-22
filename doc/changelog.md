@@ -4,6 +4,20 @@
 
 ---
 
+### 2026-12-22 22:19 · `5d347b7` chore: 版本号递增 0.1.55/code 56, release 包推送下载目录
+
+- versionCode 55→56、versionName 0.1.54→0.1.55；重打 `v2ex-native-v0.1.55-release.apk`
+  （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包。
+
+### 2026-12-22 22:19 · `a3b4bdc` fix: 用户标签仅登录与登录态恢复拉取, 增删写回成功后再同步, 去掉间隔守卫
+
+- 按用户要求收敛拉取时机：去掉帖子详情/用户主页加载时的顺带刷新与 5 分钟间隔守卫；
+  仅登录（含 2FA）与启动登录态恢复（MainActivity resumeSession 后）拉取，增删写回
+  成功后 save() 再拉取一次同步站点。
+- 真机验证：冷启动连开三个帖子，审计中记事本接口仅启动恢复阶段出现一次；新增标签
+  写回 POST 200 后紧跟 /notes + /notes/edit/72698 一组同步拉取；开帖与写回之间无记事本
+  请求；删除测试标签后站点恢复。单测全过。
+
 ### 2026-12-22 22:11 · `a4adf36` chore: 版本号递增 0.1.54/code 55, release 包推送下载目录
 
 - versionCode 54→55、versionName 0.1.53→0.1.54；重打 `v2ex-native-v0.1.54-release.apk`
