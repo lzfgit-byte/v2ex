@@ -4,6 +4,23 @@
 
 ---
 
+### 2026-12-22 19:52 · `9c567d4` chore: 版本号递增 0.1.42/code 43, release 包推送下载目录
+
+- versionCode 42→43、versionName 0.1.41→0.1.42；重打 `v2ex-native-v0.1.42-release.apk`
+  （约 12 MB），校验 versionCode=43 / versionName=0.1.42；推送平板 `/sdcard/Download/` 与 PC
+  下载目录，移除旧包。本轮未发 GitHub Release（约定：仅用户明确要求时发布）。
+
+### 2026-12-22 19:52 · `5ab33f7` feat: 启动后台静默检查更新标红点, 手动检查加 loading
+
+- 更新检查逻辑抽为应用级单例 `UpdateChecker`（跨页面存活）：启动由 MainActivity 发起后台静默
+  检查（每进程一次），仅比对 GitHub Releases latest 与当前版本，有新版本置红点状态不弹窗；
+  手动检查带 loading 状态并拉取 release 页信息（更新日志 + APK 直链）供弹窗。
+- 「我的」检查更新瓦片：有新版本时标题后标 8dp 红点（无计数）；手动检查中图标位换
+  CircularProgressIndicator loading 并禁止重复点击；手动检查已是最新时清除红点。
+- 真机验证：临时降版本包（0.1.40）启动后台检查检出 v0.1.41 标红点不弹窗；点击检查更新图标位
+  loading、弹窗发现新版本含更新日志与双按钮；拉取失败弹窗提示原因；正式包 0.1.42 启动无红点、
+  手动检查「当前已是最新版本 0.1.42」，页脚版本正确。
+
 ### 2026-12-22 19:36 · `25b4cbe` chore: 版本号递增 0.1.41/code 42, release 包推送下载目录, 发布 GitHub Release v0.1.41
 
 - versionCode 41→42、versionName 0.1.40→0.1.41；重打 `v2ex-native-v0.1.41-release.apk`
