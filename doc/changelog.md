@@ -4,6 +4,18 @@
 
 ---
 
+### 2026-12-22 21:54 · `09bf957` chore: 版本号递增 0.1.53/code 54, release 包推送下载目录
+
+- versionCode 53→54、versionName 0.1.52→0.1.53；重打 `v2ex-native-v0.1.53-release.apk`
+  （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包。本轮未发 GitHub Release
+  （约定：仅用户明确要求时发布）。
+
+### 2026-12-22 21:54 · `04ca2e0` feat: 未读提醒整行可点跳转进帖, 不只蓝色主题标题
+
+- 通知行 clickable 从主题标题移到整行 Row：头像/正文/留白点按均进帖跳转（uiautomator 确认整行
+  为可点节点）；删除按钮为嵌套可点、优先消费不误跳。
+- 真机验证：点头像/留白/标题均进帖，点删除仅删除不跳转。
+
 ### 2026-12-22 21:48 · `5ad050a` chore: 版本号递增 0.1.52/code 53, release 包推送下载目录
 
 - versionCode 52→53、versionName 0.1.51→0.1.52；重打 `v2ex-native-v0.1.52-release.apk`
