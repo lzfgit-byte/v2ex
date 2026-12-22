@@ -4,6 +4,20 @@
 
 ---
 
+### 2026-12-22 21:28 · `5cc4efd` chore: 版本号递增 0.1.49/code 50, release 包推送下载目录
+
+- versionCode 49→50、versionName 0.1.48→0.1.49；重打 `v2ex-native-v0.1.49-release.apk`
+  （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包。本轮未发 GitHub Release
+  （约定：仅用户明确要求时发布）。
+
+### 2026-12-22 21:28 · `f366c29` feat: 我的细顶栏高度缩三分之二, 版本页脚居中
+
+- 「我的」顶栏改自绘细栏：高度缩掉 Material3 TopAppBar 的三分之二（64dp → 21dp），标题
+  「我的」13sp 中等字重左对齐 16dp（替代 TopAppBar）。
+- 版本页脚水平居中（fillMaxWidth + textAlign Center）。
+- 真机验证：0.1.49 我的页顶栏细行紧贴状态栏、用户卡上移；页脚居中；冷启动自动签到补领
+  5 铜币（余额 86→91）提示路径跑通。
+
 ### 2026-12-22 21:20 · `edcc5f5` chore: 版本号递增 0.1.48/code 49, release 包推送下载目录
 
 - versionCode 48→49、versionName 0.1.47→0.1.48；重打 `v2ex-native-v0.1.48-release.apk`
