@@ -36,7 +36,7 @@ import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Whatshot
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -75,13 +75,14 @@ import com.v2exnative.app.settings.ThemeMode
 import com.v2exnative.app.ui.common.CoinBalance
 import com.v2exnative.app.ui.common.RedDot
 import com.v2exnative.app.ui.common.UnreadRed
+import com.v2exnative.app.ui.common.openExternal
 import com.v2exnative.app.ui.common.vmFactory
 import com.v2exnative.core.model.Profile
 
 /**
  * 「我的」页（对齐 V2Fun Profile）：用户信息卡 + 图标菜单列表。
  * 登录态入口：节点收藏 / 主题收藏 / 特别关注 / 未读提醒（带未读红点与计数）；
- * 通用入口：历史最热 / 最近浏览 / 节点导航 / 社区排行 / 屏蔽规则 / 网络代理 / 网络审计。
+ * 通用入口：检查更新 / 最近浏览 / 节点导航 / 社区排行 / 屏蔽规则 / 网络代理 / 网络审计。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -96,6 +97,8 @@ fun ProfileScreen(
     val checkingIn by viewModel.checkingIn.collectAsState()
     val checkedIn by viewModel.checkedIn.collectAsState()
     val message by viewModel.message.collectAsState()
+    val updateMessage by viewModel.updateMessage.collectAsState()
+    val updateUrl by viewModel.updateUrl.collectAsState()
     val context = LocalContext.current
     var confirmSignout by remember { mutableStateOf(false) }
 
@@ -111,6 +114,23 @@ fun ProfileScreen(
     }
 
     Scaffold(topBar = { TopAppBar(title = { Text("我的") }) }) { padding ->
+        updateMessage?.let { updateText ->
+            AlertDialog(
+                onDismissRequest = viewModel::clearUpdate,
+                title = { Text("检查更新") },
+                text = { Text(updateText) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            updateUrl?.let { openExternal(context, it) }
+                            viewModel.clearUpdate()
+                        }
+                    ) {
+                        Text(if (updateUrl != null) "前往下载" else "知道了")
+                    }
+                },
+            )
+        }
         Column(
             modifier =
                 Modifier.padding(padding)
@@ -163,7 +183,7 @@ fun ProfileScreen(
                         add(MenuSpec(Icons.Default.FavoriteBorder, "特别关注", null, "myFollowing"))
                         add(MenuSpec(Icons.Default.Notifications, "未读提醒", currentProfile.myNotification, "notifications"))
                     }
-                    add(MenuSpec(Icons.Default.Whatshot, "历史最热", null, "hotest"))
+                    add(MenuSpec(Icons.Default.SystemUpdate, "检查更新", null, null, viewModel::checkUpdate))
                     add(MenuSpec(Icons.Default.History, "最近浏览", null, "recentTopics"))
                     add(MenuSpec(Icons.Default.Navigation, "节点导航", null, "navNodes"))
                     add(MenuSpec(Icons.Default.Star, "社区排行", null, "rank"))
@@ -178,7 +198,13 @@ fun ProfileScreen(
                 menuItems.chunked(2).forEach { pair ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         pair.forEach { spec ->
-                            MenuTile(spec, onClick = { navController.navigate(spec.route) })
+                            MenuTile(
+                                spec,
+                                onClick = {
+                                    spec.action?.invoke()
+                                        ?: spec.route?.let { navController.navigate(it) }
+                                },
+                            )
                         }
                         if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
@@ -355,7 +381,9 @@ private data class MenuSpec(
     val icon: ImageVector,
     val title: String,
     val badge: Int?,
-    val route: String,
+    val route: String?,
+    /** 非路由入口（如检查更新）直接回调 */
+    val action: (() -> Unit)? = null,
 )
 
 /** 菜单瓦片：双列紧凑样式（base200 底、12dp 圆角、48dp 高），图标 + 标题居中；未读红点 + 计数 */

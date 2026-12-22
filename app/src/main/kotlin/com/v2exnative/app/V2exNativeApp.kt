@@ -52,7 +52,6 @@ import com.v2exnative.app.ui.common.NavHostHolder
 import com.v2exnative.app.ui.common.RedDot
 import com.v2exnative.app.ui.home.HomeScreen
 import com.v2exnative.app.ui.hometabs.SortTabsScreen
-import com.v2exnative.app.ui.hotest.HotestScreen
 import com.v2exnative.app.ui.login.LoginScreen
 import com.v2exnative.app.ui.member.MemberScreen
 import com.v2exnative.app.ui.mynodes.MyNodesScreen
@@ -301,7 +300,6 @@ fun V2exNativeApp(settingsRepository: SettingsRepository) {
             composable("myNodes") { MyNodesScreen(navController) }
             composable("myTopics") { MyTopicsScreen(navController) }
             composable("myFollowing") { MyFollowingScreen(navController) }
-            composable("hotest") { HotestScreen(navController) }
             composable("recentTopics") { RecentTopicsScreen(navController) }
             composable("navNodes") { NavNodesScreen(navController) }
             composable("login") { LoginScreen(navController) }

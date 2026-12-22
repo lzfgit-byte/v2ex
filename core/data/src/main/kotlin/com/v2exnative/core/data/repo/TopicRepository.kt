@@ -4,8 +4,6 @@ import com.v2exnative.core.data.net.V2exBizError
 import com.v2exnative.core.data.net.V2exClient
 import com.v2exnative.core.data.parse.XnaParser
 import com.v2exnative.core.data.parse.TopicParser
-import com.v2exnative.core.model.MemberRef
-import com.v2exnative.core.model.NodeRef
 import com.v2exnative.core.model.PageData
 import com.v2exnative.core.model.Topic
 import org.json.JSONObject
@@ -156,35 +154,4 @@ class TopicRepository(
             ?: throw V2exBizError("发帖失败")
     }
 
-    /** 历史最热：v2exday.com 的按日接口（api.php?date=YYYY-MM-DD），
-     *  返回当日最热主题（标题 / 作者 / 节点标题 / 帖子链接）；节点标题对齐全量表取节点名 */
-    suspend fun hotest(date: String): List<Topic> {
-        val text = client.getExternalText(HOTEST_API_URL, mapOf("date" to date))
-        val array =
-            try {
-                org.json.JSONArray(text)
-            } catch (_: Exception) {
-                throw V2exBizError("查询失败")
-            }
-        val nodeMap = nodeRepository.all().associateBy { it.title }
-        return (0 until array.length()).mapNotNull { index ->
-            val obj = array.optJSONObject(index) ?: return@mapNotNull null
-            val match = Regex("t/(\\d+)(?:.+reply(\\d+))?").find(obj.optString("url"))
-            val id = match?.groupValues?.get(1)?.toLongOrNull() ?: return@mapNotNull null
-            val replies = match?.groupValues?.getOrNull(2)?.toIntOrNull() ?: 0
-            val nodeTitle = obj.optString("node")
-            Topic(
-                id = id,
-                title = obj.optString("title"),
-                replyCount = replies,
-                member = MemberRef(username = obj.optString("user")),
-                node = nodeMap[nodeTitle]?.let { NodeRef(name = it.name, title = it.title) },
-            )
-        }
-    }
-
-    private companion object {
-        /** 历史最热数据源（V2Fun 同源：v2exday.com） */
-        const val HOTEST_API_URL = "https://v2exday.com/api.php"
-    }
 }
