@@ -249,6 +249,45 @@ class ParserTest {
     }
 
     @Test
+    fun `parse member replies with preceding sibling`() {
+        // 真实页 dock_area 前有分页表格等兄弟节点：回复内容必须从后置兄弟取，不能误取前置
+        val html =
+            """
+            <div id="Main">
+              <div class="box">
+                <div>
+                  <table><tbody><tr><td><a title="下一页">❯</a></td></tr></tbody></table>
+                </div>
+                <div class="dock_area">
+                  <table>
+                    <tbody>
+                      <tr>
+                        <td>
+                          <div class="gray">
+                            <a href="/member/alice">alice</a> ·
+                            <a href="/go/tech">Tech</a> ·
+                            <a href="/t/1001#reply3">Test Topic</a>
+                          </div>
+                          <div class="fr">2 小时前</div>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="inner">
+                  <div class="reply_content"><p>content here</p></div>
+                </div>
+              </div>
+            </div>
+            """.trimIndent()
+
+        val replies = com.v2exnative.core.data.parse.MemberParser.parseMemberReplies(Jsoup.parse(html))
+
+        assertEquals(1, replies.size)
+        assertTrue(replies[0].content.contains("content here"))
+    }
+
+    @Test
     fun `parse rank entries`() {
         val html =
             """

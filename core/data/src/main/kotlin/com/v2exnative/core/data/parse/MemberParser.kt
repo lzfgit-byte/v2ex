@@ -140,8 +140,12 @@ object MemberParser {
     fun parseMemberReplies(document: Document): List<MemberReplyItem> =
         document.select("#Main .box .dock_area").mapNotNull { dockArea ->
             val dock = dockArea.selectFirst("table tbody tr td") ?: return@mapNotNull null
-            // 回复内容在 dock_area 的下一个元素兄弟里（跳过空白文本节点）
-            val contentElement = dockArea.siblingElements().firstOrNull()?.selectFirst(".reply_content")
+            // 回复内容在 dock_area 的下一个元素兄弟里（真实页 dock_area 前还有分页表格等兄弟，
+            // siblingElements 含前置兄弟，改为按父元素子节点顺序向后找首个含 .reply_content 的兄弟）
+            val children = dockArea.parent().children()
+            val contentElement =
+                children.drop(children.indexOf(dockArea) + 1)
+                    .firstNotNullOfOrNull { it.selectFirst(".reply_content") }
             val content = contentElement?.html().orEmpty()
 
             val grayLinks = dock.select(".gray a")
