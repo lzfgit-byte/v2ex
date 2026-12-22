@@ -4,6 +4,17 @@
 
 ---
 
+### 2026-12-22 19:36 · `25b4cbe` chore: 版本号递增 0.1.41/code 42, release 包推送下载目录, 发布 GitHub Release v0.1.41
+
+- versionCode 41→42、versionName 0.1.40→0.1.41；重打 `v2ex-native-v0.1.41-release.apk`
+  （约 12 MB），校验 versionCode=42 / versionName=0.1.41；推送平板 `/sdcard/Download/` 与 PC
+  下载目录，移除旧包。
+- 用户明确要求下发布 GitHub Release v0.1.41（更新日志正文 + APK 资产）；按反馈 PATCH 正文
+  去掉 versionCode/versionName 行，rules 补记「更新日志正文不带版本行」。
+- 真机端到端验证：平板 0.1.40 检查更新检出 v0.1.41 新版本，弹窗展示更新日志与双按钮；
+  「应用内下载」流式进度 0→100% 后调系统安装器（未知来源授权、Play 保护扫描、直接安装），
+  安装完成升级 0.1.41，页脚版本正确。
+
 ### 2026-12-22 19:28 · `2a5286b` chore: 版本号递增 0.1.40/code 41, release 包推送下载目录
 
 - versionCode 40→41、versionName 0.1.39→0.1.40；重打 `v2ex-native-v0.1.40-release.apk`

@@ -35,7 +35,8 @@
 - **GitHub Release 只在用户明确要求时发布**：打包、推送 APK 到下载目录都不自动创建 Release；
   未经明确要求不得发布。
 - **发布到 GitHub Release 必须带更新日志**：Release 正文写明该版本更新日志（从
-  [changelog.md](changelog.md) 对应条目提炼要点）；应用内「检查更新」发现新版本时弹窗展示
+  [changelog.md](changelog.md) 对应条目提炼要点；更新日志正文不带 versionCode/versionName
+  行，版本信息弹窗标题行已展示）；应用内「检查更新」发现新版本时弹窗展示
   该更新日志，并提供「应用内下载」（流式下载 APK 后调系统安装器）与「浏览器打开」两个入口。
 - 验证码与 2FA 验证码在手机上手动输入（adb 输入丢大小写）；避免盲目重试验证码提交（V2EX 按 IP 限速登录）。
 - 测试发帖只向 sandbox 节点（https://www.v2ex.com/go/sandbox）发送主题，不发到其他节点。
