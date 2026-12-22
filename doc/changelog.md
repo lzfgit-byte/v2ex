@@ -7,7 +7,8 @@
 ### 2026-12-22 22:32 · `266171c` chore: 版本号递增 0.1.57/code 58, release 包推送下载目录
 
 - versionCode 57→58、versionName 0.1.56→0.1.57；重打 `v2ex-native-v0.1.57-release.apk`
-  （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包。
+  （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包；应用户要求发布
+  GitHub Release `v0.1.57`（上传 APK）。
 
 ### 2026-12-22 22:32 · `7bfa9a0` feat: 请求详情顶栏加用浏览器打开入口
 
