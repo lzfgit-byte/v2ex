@@ -131,7 +131,8 @@ private fun NoticeItem(
     onDelete: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        // 整行可点跳转（不只标题）；删除按钮为嵌套可点，点按优先消费
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onTopicClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.Top,
     ) {
         AsyncImage(
@@ -156,7 +157,7 @@ private fun NoticeItem(
                     text = it,
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 2.dp).clickable(onClick = onTopicClick),
+                    modifier = Modifier.padding(top = 2.dp),
                 )
             }
             notice.nextActionText?.let {
