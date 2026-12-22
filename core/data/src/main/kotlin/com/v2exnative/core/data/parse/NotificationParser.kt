@@ -33,10 +33,17 @@ object NotificationParser {
             val links = actionTd.select("a")
             val topicLink = links.getOrNull(1)
             val topic = topicLink?.let { TopicParser.parseTopicByATag(it) }
-            // 站点回复/提及通知的主题链接带 #reply 楼层锚点：定位用
+            val prevActionText = textAfterLink(links.getOrNull(0))
+            val nextActionText = textAfterLink(links.getOrNull(1))
+            // 站点各类型通知的主题链接都带 #reply 锚点；仅回复类（「里回复了你」）
+            // 取锚点进帖定位，收藏/感谢/提及进帖顶
             val replyId =
-                topicLink?.attr("href")
-                    ?.let { Regex("#reply(\\d+)").find(it)?.groupValues?.get(1)?.toLongOrNull() }
+                if (nextActionText?.contains("回复了你") == true) {
+                    topicLink?.attr("href")
+                        ?.let { Regex("#reply(\\d+)").find(it)?.groupValues?.get(1)?.toLongOrNull() }
+                } else {
+                    null
+                }
 
             Notice(
                 id = id,

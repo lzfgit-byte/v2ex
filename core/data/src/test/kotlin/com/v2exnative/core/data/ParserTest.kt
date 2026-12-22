@@ -182,10 +182,21 @@ class ParserTest {
                   <tr>
                     <td><a href="/member/alice"><img src="https://cdn.example.com/a.png" alt="alice"/></a></td>
                     <td>
-                      <a href="/member/alice">alice</a>感谢了<a href="/t/1001#reply3">Test Topic</a> 的帖子
+                      <a href="/member/alice">alice</a>在<a href="/t/1001#reply3">Test Topic</a> 里回复了你
                       <span class="node" onclick="ignoreTopic(1001, 555)"><a href="/go/tech">Tech</a></span>
                       <div class="payload"><p>Nice post</p></div>
                       <span class="snow">2 小时前</span>
+                    </td>
+                  </tr>
+                </table>
+              </div>
+              <div class="cell" id="n_9002">
+                <table>
+                  <tr>
+                    <td><a href="/member/bob"><img src="https://cdn.example.com/b.png" alt="bob"/></a></td>
+                    <td>
+                      <a href="/member/bob">bob</a>感谢了你在主题<a href="/t/1002#reply9">Thanks Topic</a> 里的回复
+                      <span class="snow">3 小时前</span>
                     </td>
                   </tr>
                 </table>
@@ -195,18 +206,23 @@ class ParserTest {
 
         val notices = com.v2exnative.core.data.parse.NotificationParser.parseNotifications(Jsoup.parse(html))
 
-        assertEquals(1, notices.size)
+        assertEquals(2, notices.size)
         val notice = notices[0]
         assertEquals(9001L, notice.id)
         assertEquals("alice", notice.member.username)
         assertEquals(1001L, notice.topicId)
+        // 回复类通知带锚点：进帖定位到对应楼层
         assertEquals(3L, notice.replyId)
         assertEquals("Test Topic", notice.topicTitle)
-        assertEquals("感谢了", notice.prevActionText)
-        assertEquals("的帖子", notice.nextActionText)
+        assertEquals("在", notice.prevActionText)
+        assertEquals("里回复了你", notice.nextActionText)
         assertEquals("2 小时前", notice.created)
         assertEquals("555", notice.once)
         assertTrue(notice.contentHtml!!.contains("Nice post"))
+        val thankNotice = notices[1]
+        // 感谢类通知同样带 #reply 锚点但不定位：进帖顶
+        assertEquals(1002L, thankNotice.topicId)
+        assertEquals(null, thankNotice.replyId)
     }
 
     @Test
