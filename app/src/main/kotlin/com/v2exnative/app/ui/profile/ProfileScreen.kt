@@ -42,6 +42,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -104,6 +105,9 @@ fun ProfileScreen(
     val updateUrl by viewModel.updateUrl.collectAsState()
     val updateInfo by viewModel.updateInfo.collectAsState()
     val downloadProgress by viewModel.downloadProgress.collectAsState()
+    // 启动后台检查检出的新版本（红点标识）与手动检查 loading
+    val updateAvailable by viewModel.updateAvailable.collectAsState()
+    val checkingUpdate by viewModel.checkingUpdate.collectAsState()
     val context = LocalContext.current
     var confirmSignout by remember { mutableStateOf(false) }
 
@@ -234,7 +238,17 @@ fun ProfileScreen(
                         add(MenuSpec(Icons.Default.FavoriteBorder, "特别关注", null, "myFollowing"))
                         add(MenuSpec(Icons.Default.Notifications, "未读提醒", currentProfile.myNotification, "notifications"))
                     }
-                    add(MenuSpec(Icons.Default.SystemUpdate, "检查更新", null, null, viewModel::checkUpdate))
+                    add(
+                        MenuSpec(
+                            Icons.Default.SystemUpdate,
+                            "检查更新",
+                            null,
+                            null,
+                            viewModel::checkUpdate,
+                            dot = updateAvailable != null,
+                            checking = checkingUpdate,
+                        )
+                    )
                     add(MenuSpec(Icons.Default.History, "最近浏览", null, "recentTopics"))
                     add(MenuSpec(Icons.Default.Navigation, "节点导航", null, "navNodes"))
                     add(MenuSpec(Icons.Default.Star, "社区排行", null, "rank"))
@@ -427,7 +441,7 @@ private fun ProfileCard(
     }
 }
 
-/** 菜单瓦片规格：图标 + 标题 + 未读角标（null 无）+ 路由 */
+/** 菜单瓦片规格：图标 + 标题 + 未读角标（null 无）+ 路由；dot 仅红点标识（无计数）、checking 检查中 loading */
 private data class MenuSpec(
     val icon: ImageVector,
     val title: String,
@@ -435,9 +449,13 @@ private data class MenuSpec(
     val route: String?,
     /** 非路由入口（如检查更新）直接回调 */
     val action: (() -> Unit)? = null,
+    /** 仅红点标识（如检查更新有新版本，无计数） */
+    val dot: Boolean = false,
+    /** 进行中（如手动检查更新）：图标位显示 loading 并禁止重复点击 */
+    val checking: Boolean = false,
 )
 
-/** 菜单瓦片：双列紧凑样式（base200 底、12dp 圆角、48dp 高），图标 + 标题居中；未读红点 + 计数 */
+/** 菜单瓦片：双列紧凑样式（base200 底、12dp 圆角、48dp 高），图标 + 标题居中；未读红点 + 计数、仅红点标识、检查中 loading */
 @Composable
 private fun RowScope.MenuTile(spec: MenuSpec, onClick: () -> Unit) {
     Row(
@@ -446,16 +464,25 @@ private fun RowScope.MenuTile(spec: MenuSpec, onClick: () -> Unit) {
                 .height(48.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clickable(onClick = onClick),
+                .clickable(enabled = !spec.checking, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        Icon(
-            imageVector = spec.icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(20.dp),
-        )
+        if (spec.checking) {
+            // 手动检查更新进行中：图标位换 loading 指示器
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                strokeWidth = 2.dp,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        } else {
+            Icon(
+                imageVector = spec.icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(20.dp),
+            )
+        }
         Spacer(Modifier.width(8.dp))
         Text(
             text = spec.title,
@@ -476,6 +503,10 @@ private fun RowScope.MenuTile(spec: MenuSpec, onClick: () -> Unit) {
                 color = UnreadRed,
                 fontWeight = FontWeight.Medium,
             )
+        } else if (spec.dot) {
+            // 有新版本红点标识（无计数）
+            Spacer(Modifier.width(4.dp))
+            RedDot()
         }
     }
 }

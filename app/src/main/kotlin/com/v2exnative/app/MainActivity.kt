@@ -15,6 +15,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.v2exnative.app.settings.SettingsRepository
 import com.v2exnative.app.settings.ThemeMode
 import com.v2exnative.app.theme.V2exNativeTheme
+import com.v2exnative.app.update.UpdateChecker
 import com.v2exnative.core.data.V2ex
 import kotlinx.coroutines.launch
 
@@ -29,6 +30,8 @@ class MainActivity : ComponentActivity() {
         // 启动即恢复登录态（cookie 绑定边缘主机，需探测续用）；不阻塞 UI，
         // 恢复完成后 baseUrl 切到会话主机，后续请求保持登录会话
         lifecycleScope.launch { V2ex.client.resumeSession() }
+        // 启动后台静默检查更新：不弹窗，有新版本时「我的」检查更新入口标红点
+        lifecycleScope.launch { UpdateChecker.checkSilently() }
 
         setContent {
             val themeMode by settingsRepository.themeMode.collectAsState()

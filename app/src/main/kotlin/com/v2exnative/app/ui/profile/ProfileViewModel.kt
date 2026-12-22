@@ -8,11 +8,11 @@ import androidx.lifecycle.viewModelScope
 import com.v2exnative.app.BuildConfig
 import com.v2exnative.app.settings.SettingsRepository
 import com.v2exnative.app.settings.ThemeMode
+import com.v2exnative.app.update.NewVersion
+import com.v2exnative.app.update.UpdateChecker
 import com.v2exnative.core.data.V2ex
-import com.v2exnative.core.data.net.V2exClient
-import com.v2exnative.core.data.parse.GithubReleaseParser
-import com.v2exnative.core.model.ReleaseInfo
 import com.v2exnative.core.model.Profile
+import com.v2exnative.core.model.ReleaseInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,11 +22,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.io.File
-import java.util.concurrent.TimeUnit
-import kotlin.math.max
 
 class ProfileViewModel(private val settingsRepository: SettingsRepository) : ViewModel() {
 
@@ -45,6 +41,7 @@ class ProfileViewModel(private val settingsRepository: SettingsRepository) : Vie
                 V2ex.client.profileStore.profile.value?.myNotification ?: 0,
             )
 
+    /** 检查签到进行中 */
     private val _checkingIn = MutableStateFlow(false)
     val checkingIn: StateFlow<Boolean> = _checkingIn.asStateFlow()
 
@@ -97,9 +94,11 @@ class ProfileViewModel(private val settingsRepository: SettingsRepository) : Vie
         _message.value = null
     }
 
-    /** 检查更新进行中（弹窗结果前防重复点击） */
-    private val _checkingUpdate = MutableStateFlow(false)
-    val checkingUpdate: StateFlow<Boolean> = _checkingUpdate.asStateFlow()
+    /** 有新版本（启动后台静默检查或手动检查结果）：驱动「检查更新」瓦片红点 */
+    val updateAvailable: StateFlow<NewVersion?> = UpdateChecker.newVersion
+
+    /** 手动检查进行中（瓦片 loading、防重复点击） */
+    val checkingUpdate: StateFlow<Boolean> = UpdateChecker.checking
 
     /** 检查结果文案（null 不弹窗） */
     private val _updateMessage = MutableStateFlow<String?>(null)
@@ -117,25 +116,21 @@ class ProfileViewModel(private val settingsRepository: SettingsRepository) : Vie
     private val _downloadProgress = MutableStateFlow<Int?>(null)
     val downloadProgress: StateFlow<Int?> = _downloadProgress.asStateFlow()
 
+    /** 手动检查更新：检查中 loading，完成弹窗结果（发现新版本 / 已是最新 / 失败） */
     fun checkUpdate() {
-        if (_checkingUpdate.value) return
+        if (UpdateChecker.checking.value) return
         viewModelScope.launch {
-            _checkingUpdate.value = true
-            val release =
-                runCatching { withContext(Dispatchers.IO) { GitHubReleases.latest() } }.getOrNull()
-            val current = BuildConfig.VERSION_NAME
-            if (release == null) {
-                _updateMessage.value = "检查失败：无法获取 GitHub Releases 最新版本"
-            } else if (isNewer(release.first, current)) {
-                _updateMessage.value = "发现新版本 ${release.first}（当前 ${current}）"
-                _updateUrl.value = release.second
-                _updateInfo.value =
-                    runCatching { withContext(Dispatchers.IO) { GitHubReleases.releaseInfo(release.second) } }
-                        .getOrNull()
-            } else {
-                _updateMessage.value = "当前已是最新版本 ${current}"
+            when (val result = UpdateChecker.checkManual()) {
+                is UpdateChecker.ManualResult.Failure ->
+                    _updateMessage.value = "检查失败：无法获取 GitHub Releases 最新版本"
+                is UpdateChecker.ManualResult.UpToDate ->
+                    _updateMessage.value = "当前已是最新版本 ${result.current}"
+                is UpdateChecker.ManualResult.Available -> {
+                    _updateMessage.value = "发现新版本 ${result.tag}（当前 ${BuildConfig.VERSION_NAME}）"
+                    _updateUrl.value = result.pageUrl
+                    _updateInfo.value = result.info
+                }
             }
-            _checkingUpdate.value = false
         }
     }
 
@@ -157,7 +152,7 @@ class ProfileViewModel(private val settingsRepository: SettingsRepository) : Vie
             val file = File(dir, "v2ex-native-${info.version}-release.apk")
             val downloaded =
                 withContext(Dispatchers.IO) {
-                    runCatching { GitHubReleases.download(info.apkUrl, file) { _downloadProgress.value = it } }
+                    runCatching { UpdateChecker.download(info.apkUrl, file) { _downloadProgress.value = it } }
                         .getOrDefault(false)
                 }
             _downloadProgress.value = null
@@ -172,86 +167,6 @@ class ProfileViewModel(private val settingsRepository: SettingsRepository) : Vie
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             )
             clearUpdate()
-        }
-    }
-
-    /** 语义化版本比较：latest 各段逐位大于 current 才提示更新 */
-    private fun isNewer(latest: String, current: String): Boolean {
-        val left = versionParts(latest)
-        val right = versionParts(current)
-        for (index in 0 until max(left.size, right.size)) {
-            val l = left.getOrElse(index) { 0 }
-            val r = right.getOrElse(index) { 0 }
-            if (l != r) return l > r
-        }
-        return false
-    }
-
-    private fun versionParts(version: String): List<Int> =
-        version.removePrefix("v").split('.').mapNotNull { part ->
-            part.trim().takeWhile { it.isDigit() }.toIntOrNull()
-        }
-
-    /** GitHub Releases latest：仓库 lzfgit-byte/v2ex；web /latest 302 到 tag 页取最终地址
-     *  （REST API 无令牌共享出口 IP 易 403 限流，web 页不限流） */
-    private object GitHubReleases {
-        private val client by lazy {
-            OkHttpClient.Builder()
-                .proxySelector(V2ex.client.proxySelector)
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(20, TimeUnit.SECONDS)
-                .build()
-        }
-
-        fun latest(): Pair<String, String>? {
-            val request =
-                Request.Builder()
-                    .url("https://github.com/lzfgit-byte/v2ex/releases/latest")
-                    .header("User-Agent", V2exClient.USER_AGENT)
-                    .get()
-                    .build()
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return null
-                val url = response.request.url.toString()
-                val tag = Regex("/releases/tag/([^/?#]+)").find(url)?.groupValues?.get(1)
-                    ?: return null
-                return tag to url
-            }
-        }
-
-        /** release 页：只拉 HTML，更新日志与直链解析在 core/data 解析器 */
-        fun releaseInfo(pageUrl: String): ReleaseInfo? {
-            val request =
-                Request.Builder().url(pageUrl).header("User-Agent", V2exClient.USER_AGENT).get().build()
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return null
-                return GithubReleaseParser.parseReleasePage(response.body?.string().orEmpty(), pageUrl)
-            }
-        }
-
-        /** APK 流式下载落到文件，回调百分比进度 */
-        fun download(url: String, file: File, onProgress: (Int) -> Unit): Boolean {
-            val request =
-                Request.Builder().url(url).header("User-Agent", V2exClient.USER_AGENT).get().build()
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return false
-                val total = response.body?.contentLength() ?: -1L
-                val input = response.body?.byteStream() ?: return false
-                input.use { source ->
-                    file.outputStream().use { sink ->
-                        val buffer = ByteArray(16 * 1024)
-                        var done = 0L
-                        while (true) {
-                            val read = source.read(buffer)
-                            if (read < 0) break
-                            sink.write(buffer, 0, read)
-                            done += read
-                            if (total > 0) onProgress(((done * 100) / total).toInt().coerceIn(0, 100))
-                        }
-                    }
-                }
-            }
-            return true
         }
     }
 }
