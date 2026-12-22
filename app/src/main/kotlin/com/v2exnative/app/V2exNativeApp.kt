@@ -12,6 +12,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -38,6 +39,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -98,7 +101,7 @@ fun NavController.switchTab(route: String) {
 /**
  * 底部悬浮标签栏（对齐参考样式）：纯白全圆胶囊 + 投影悬浮于内容之上，仅图标、无文字、
  * 均布两半宽；切换时选中图标 spring 弹回原大、取 primary 色（替代 Material3 平直全宽样式）。
- * 胶囊底边贴窗口底（无底部留边）：避免栏下留空槽、观感像空方框占位。
+ * 胶囊四周留边透明：首页列表从胶囊下方穿过，留边处可见滚动内容（真悬浮投影感）。
  */
 @Composable
 private fun FloatingTabBar(
@@ -111,7 +114,7 @@ private fun FloatingTabBar(
     Box(
         Modifier.fillMaxWidth()
             .padding(horizontal = 20.dp)
-            .padding(top = 2.dp)
+            .padding(top = 2.dp, bottom = 10.dp)
             .shadow(8.dp, capsuleShape)
             .clip(capsuleShape)
             .background(MaterialTheme.colorScheme.surface)
@@ -231,10 +234,23 @@ fun V2exNativeApp(settingsRepository: SettingsRepository) {
             }
         },
     ) { padding ->
+        // 首页列表从胶囊下方穿过（真悬浮）：底部留边置 0，避免列表在胶囊上沿被裁出
+        // 一条不透明白带；列表末尾 clearance 由 HomeScreen 的 contentPadding 承担。
+        // 其余路由保留底栏留边（详情页操作条等需停在胶囊上方）
+        val contentPadding =
+            object : PaddingValues {
+                override fun calculateTopPadding(): Dp = padding.calculateTopPadding()
+                override fun calculateBottomPadding(): Dp =
+                    if (currentRoute == "home") 0.dp else padding.calculateBottomPadding()
+                override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp =
+                    padding.calculateLeftPadding(layoutDirection)
+                override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp =
+                    padding.calculateRightPadding(layoutDirection)
+            }
         NavHost(
             navController = navController,
             startDestination = "home",
-            modifier = Modifier.padding(padding),
+            modifier = Modifier.padding(contentPadding),
         ) {
             composable("home") { HomeScreen(navController) }
             composable("search") { SearchScreen(navController) }

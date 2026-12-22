@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -173,7 +174,12 @@ private fun TabPage(
         }
 
         else -> {
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+            // 底部留边让末项滚到胶囊上方（首页视口不留底栏边，列表从胶囊下穿过）
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 72.dp),
+            ) {
                 if (blockedTopics.isNotEmpty()) {
                     item {
                         BlockedHeader(
