@@ -83,6 +83,7 @@ import com.v2exnative.app.ui.common.RedDot
 import com.v2exnative.app.ui.common.UnreadRed
 import com.v2exnative.app.ui.common.openExternal
 import com.v2exnative.app.ui.common.vmFactory
+import com.v2exnative.core.model.ActivityBar
 import com.v2exnative.core.model.Profile
 
 /**
@@ -125,41 +126,7 @@ fun ProfileScreen(
         if (profile != null) viewModel.probeCheckin()
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("我的")
-                        checkinActivity?.let { bar ->
-                            Spacer(Modifier.width(10.dp))
-                            // 签到进度条对齐站点侧栏：轨道浅灰、填充取站点档位颜色
-                            Box(
-                                Modifier.width(96.dp)
-                                    .height(4.dp)
-                                    .clip(RoundedCornerShape(2.dp))
-                                    .background(Color(0xFFF0F0F0)),
-                                contentAlignment = Alignment.CenterStart,
-                            ) {
-                                Box(
-                                    Modifier.fillMaxWidth(bar.percent / 100f)
-                                        .height(4.dp)
-                                        .clip(RoundedCornerShape(2.dp))
-                                        .background(Color(android.graphics.Color.parseColor(bar.colorHex)))
-                                )
-                            }
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                "${bar.percent}%",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            )
-        }
-    ) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { Text("我的") }) }) { padding ->
         updateMessage?.let { updateText ->
             AlertDialog(
                 onDismissRequest = viewModel::clearUpdate,
@@ -225,10 +192,7 @@ fun ProfileScreen(
         }
         Column(
             modifier =
-                Modifier.padding(padding)
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.padding(padding).fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             val currentProfile = profile
             if (currentProfile == null) {
@@ -262,10 +226,13 @@ fun ProfileScreen(
                     onCheckin = viewModel::checkin,
                     themeMode = themeMode,
                     onThemeModeChange = viewModel::setThemeMode,
+                    activity = checkinActivity,
                 )
                 Spacer(Modifier.height(8.dp))
             }
 
+            // 滚动区：仅下方功能区上下滚动，用户卡固定顶部
+            Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             // 图标菜单（登录态专属入口在前）：双列紧凑网格，单列长列表太空太长
             val menuItems =
                 buildList {
@@ -360,11 +327,12 @@ fun ProfileScreen(
                     modifier = Modifier.padding(top = 12.dp),
                 )
             }
+            }
         }
     }
 }
 
-/** 用户信息卡：头像 + 用户名/格言 + 「个人主页 ›」链接 + 余额 */
+/** 用户信息卡：头像 + 用户名/格言 + 「个人主页 ›」链接 + 余额 + 侧栏活跃度进度条 */
 @Composable
 private fun ProfileCard(
     profile: Profile,
@@ -375,6 +343,7 @@ private fun ProfileCard(
     onCheckin: () -> Unit,
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    activity: ActivityBar?,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
@@ -472,6 +441,32 @@ private fun ProfileCard(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(themeMode.label, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            // 侧栏活跃度进度条（#member-activity，与签到无关）：轨道浅灰、填充取站点档位颜色，旁标百分比
+            activity?.let { bar ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.weight(1f)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(Color(0xFFF0F0F0)),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Box(
+                            Modifier.fillMaxWidth(bar.percent / 100f)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(Color(android.graphics.Color.parseColor(bar.colorHex)))
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "${bar.percent}%",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
