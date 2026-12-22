@@ -4,6 +4,21 @@
 
 ---
 
+### 2026-12-22 20:21 · `4d23c19` chore: 版本号递增 0.1.44/code 45, release 包推送下载目录
+
+- versionCode 44→45、versionName 0.1.43→0.1.44；重打 `v2ex-native-v0.1.44-release.apk`
+  （约 12 MB），校验 versionCode=45 / versionName=0.1.44；推送平板 `/sdcard/Download/` 与 PC
+  下载目录，移除旧包。本轮未发 GitHub Release（约定：仅用户明确要求时发布）。
+
+### 2026-12-22 20:21 · `740f158` feat: 活跃度进度条内嵌用户卡并固定卡顶, 滚动仅下方功能区
+
+- 侧栏活跃度进度条（`#member-activity`，与签到无关）从顶栏标题移入用户卡内底部（余额行下）：
+  全宽轨道浅灰、填充取站点档位颜色并旁标百分比；顶栏恢复纯「我的」标题。
+- 用户卡固定顶部不随滚动：上下滚动仅作用于下方功能区（图标菜单 / 退出登录 / 版本页脚）。
+- 签到提示对照参考工程 D:\projects\v2ex（V2Fun）：成功提示铜币数额取获取历史行数额列，
+  与 `BalanceParser.parseDailyReward` 实现一致（余额总数仅刷新卡内余额行）。
+- 真机验证：0.1.44 我的页用户卡内嵌满格深色进度条与 100% 标签，顶栏纯标题；下载目录替换。
+
 ### 2026-12-22 20:11 · `ae9150d` chore: 版本号递增 0.1.43/code 44, release 包推送下载目录
 
 - versionCode 43→44、versionName 0.1.42→0.1.43；重打 `v2ex-native-v0.1.43-release.apk`
