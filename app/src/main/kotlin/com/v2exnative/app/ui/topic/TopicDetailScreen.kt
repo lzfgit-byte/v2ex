@@ -18,9 +18,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.BoxScope
@@ -30,14 +32,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Reply
@@ -78,15 +83,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.text.HtmlCompat
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
@@ -142,6 +153,8 @@ fun TopicDetailScreen(
     var replyTarget by remember { mutableStateOf<Reply?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
     var confirmThank by remember { mutableStateOf(false) }
+    // 长按气泡：展示这条回复的回复（楼中楼子回复）内容
+    var childrenBubble by remember { mutableStateOf<ReplyBubble?>(null) }
     val scope = rememberCoroutineScope()
 
     // 评论面板打开时返回键先收起编辑面板（退出编辑），不直接退出帖子
@@ -406,6 +419,27 @@ fun TopicDetailScreen(
                             ReplyItem(
                                 reply = node.reply,
                                 depth = node.depth,
+                                onLongPress = { rep, offset ->
+                                    val rect = rowRects[rep.id]
+                                    val children =
+                                        replyNodes.filter { parentOf[it.reply.id] == rep.id }
+                                            .map { it.reply }
+                                    if (children.isEmpty()) {
+                                        Toast.makeText(context, "这条回复还没有回复", Toast.LENGTH_SHORT)
+                                            .show()
+                                    } else {
+                                        childrenBubble =
+                                            ReplyBubble(
+                                                parentNo = rep.no,
+                                                children = children,
+                                                position =
+                                                    Offset(
+                                                        (rect?.left ?: 0f) + offset.x,
+                                                        (rect?.top ?: 0f) + offset.y,
+                                                    ),
+                                            )
+                                    }
+                                },
                                 onThank = { viewModel.thankReply(node.reply.id) },
                                 onReplyFloor = {
                                     replyTarget = node.reply
@@ -440,6 +474,15 @@ fun TopicDetailScreen(
                                 }
                             }
                         }
+                    }
+
+                    childrenBubble?.let { bubble ->
+                        ReplyChildrenBubble(
+                            parentNo = bubble.parentNo,
+                            children = bubble.children,
+                            position = bubble.position,
+                            onDismiss = { childrenBubble = null },
+                        )
                     }
 
                     if (composing) {
@@ -970,6 +1013,7 @@ private fun ReplyItem(
     onReplyFloor: () -> Unit,
     onMemberClick: () -> Unit,
     onInternalLinkClick: (String) -> Unit,
+    onLongPress: (Reply, Offset) -> Unit,
     onRowPosition: (Long, Rect?) -> Unit,
 ) {
     val indent = (16 + depth.coerceAtMost(3) * 14).dp
@@ -988,6 +1032,10 @@ private fun ReplyItem(
                 )
                 .onGloballyPositioned { coordinates ->
                     onRowPosition(reply.id, coordinates.boundsInRoot())
+                }
+                // 长按气泡入口：只挂长按手势，不消费单击（头像/用户名/链接等子控件不受影响）
+                .pointerInput(reply.id) {
+                    detectTapGestures(onLongPress = { offset -> onLongPress(reply, offset) })
                 }
                 .padding(start = indent, end = 16.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.Top,
@@ -1172,3 +1220,96 @@ private fun ReferenceQuote(
         }
     }
 }
+
+/** 长按气泡状态：父楼层号、回复的回复列表、长按点（根坐标） */
+private data class ReplyBubble(
+    val parentNo: Int?,
+    val children: List<Reply>,
+    val position: Offset,
+)
+
+/**
+ * 长按气泡：展示这条回复的回复（楼中楼子回复）内容，锚定长按点弹出、点气泡外收起；
+ * 内容为纯文本（HTML 去标签、图片标签留空、表情码保持码形态），多条间分割线。
+ */
+@Composable
+private fun ReplyChildrenBubble(
+    parentNo: Int?,
+    children: List<Reply>,
+    position: Offset,
+    onDismiss: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val density = LocalDensity.current
+            val cardWidth = 300.dp
+            val cardWidthPx = with(density) { cardWidth.toPx() }
+            val bottomGuardPx = with(density) { 96.dp.toPx() }
+            val xMax = (constraints.maxWidth - cardWidthPx).coerceAtLeast(0f)
+            val yMax = (constraints.maxHeight - bottomGuardPx).coerceAtLeast(0f)
+            val x = position.x.coerceIn(0f, xMax)
+            val y = position.y.coerceIn(0f, yMax)
+            Box(Modifier.fillMaxSize().clickable(onClick = onDismiss)) {
+                Column(
+                    modifier =
+                        Modifier.offset { IntOffset(x.toInt(), y.toInt()) }
+                            .width(cardWidth)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            // 气泡内触摸就地消费：不穿透到收起遮罩
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) {}
+                            .padding(12.dp),
+                ) {
+                    Text(
+                        text =
+                            buildString {
+                                if (parentNo != null) {
+                                    append("回复 #").append(parentNo).append(" 的回复")
+                                } else {
+                                    append("回复的回复")
+                                }
+                                append("（").append(children.size).append(" 条）")
+                            },
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .heightIn(max = 360.dp),
+                    ) {
+                        children.forEachIndexed { index, child ->
+                            if (index > 0) {
+                                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                            }
+                            Text(
+                                text = child.member.username,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = plainTextOf(child.parsedContent ?: child.content),
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 气泡用回复纯文本：HTML 去标签（图片标签留空、换行保留） */
+private fun plainTextOf(html: String): String =
+    runCatching {
+        HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim()
+    }.getOrDefault(html)
