@@ -4,6 +4,12 @@
 
 ---
 
+### 2026-12-22 18:22 · `f2b5ab4` fix: 检查更新改走 web /latest 重定向取 tag 避开 API 限流
+
+- REST API 无令牌共享出口 IP 返回 403 限流（PC 与平板均复现，弹窗「检查失败」）；改跟 web
+  `releases/latest` 302 到 tag 页、从最终地址提取 tag 与 release 页地址（web 页不限流）；真机
+  弹窗显示「当前已是最新版本 0.1.34」确认成功路径。
+
 ### 2026-12-22 18:20 · `67c15ec` chore: 版本号递增 0.1.34/code 35, release 包推送下载目录
 
 - versionCode 34→35、versionName 0.1.33→0.1.34；重打 `v2ex-native-v0.1.34-release.apk`（约 12 MB），
