@@ -4,6 +4,25 @@
 
 ---
 
+### 2026-12-22 19:28 · `2a5286b` chore: 版本号递增 0.1.40/code 41, release 包推送下载目录
+
+- versionCode 40→41、versionName 0.1.39→0.1.40；重打 `v2ex-native-v0.1.40-release.apk`
+  （约 12 MB），校验 versionCode=41 / versionName=0.1.40；平板覆盖安装调试真机验证；
+  推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包。本轮未发 GitHub Release
+  （约定：仅用户明确要求时发布）。
+
+### 2026-12-22 19:28 · `dcd2623` feat: 检查更新弹窗展示更新日志并提供应用内下载与浏览器打开
+
+- 检查更新发现新版本时弹窗正文展示该 Release 的更新日志：release 页 HTML 拉取后由
+  core/data 解析器 `GithubReleaseParser` 取 markdown-body 正文与 APK 直链（无资产链接按
+  版本约定直链兜底），弹窗内与正文/回复同一解析链渲染（表情/图片显示为图、限高 320dp 滚动）；
+  补解析器单元测试（含无资产兜底用例）。
+- 弹窗双按钮：「应用内下载」流式下载 APK 到 cache/update（进度条+百分比、下载中禁用防重复点击），
+  完成后 FileProvider content URI 调系统安装器（manifest 加 REQUEST_INSTALL_PACKAGES 权限与
+  FileProvider、res/xml/file_paths 暴露 cache/update）；「浏览器打开」浏览器打开 release 页。
+- 真机验证：临时降版本号包检出 v0.1.33 为新版本，弹窗展示更新日志要点与双按钮；无资产 release
+  应用内下载走失败提示；正式包 0.1.40 安装、下载目录替换。
+
 ### 2026-12-22 19:11 · `49de02d` chore: 版本号递增 0.1.39/code 40, release 包推送下载目录
 
 - versionCode 39→40、versionName 0.1.38→0.1.39；重打 `v2ex-native-v0.1.39-release.apk`
