@@ -4,6 +4,18 @@
 
 ---
 
+### 2026-12-22 20:44 · `4dad89f` chore: 版本号递增 0.1.46/code 47, release 包推送下载目录
+
+- versionCode 46→47、versionName 0.1.45→0.1.46；重打 `v2ex-native-v0.1.46-release.apk`
+  （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包。本轮未发 GitHub Release
+  （约定：仅用户明确要求时发布）。
+
+### 2026-12-22 20:44 · `a8d255c` fix: 底栏胶囊贴窗口底, 去掉栏下空白槽占位
+
+- 现象：底栏胶囊下方留 10dp 空白槽，投影与窗口底边勾出「空方框」轮廓，观感为栏下空占位框。
+- FloatingTabBar 去掉底部 10dp 留边、胶囊底边贴窗口底边；真机验证：栏下无空白槽、胶囊贴底，
+  手势条叠在胶囊底部留白区、不遮图标。
+
 ### 2026-12-22 20:28 · `9283b18` chore: 版本号递增 0.1.45/code 46, release 包推送下载目录
 
 - versionCode 45→46、versionName 0.1.44→0.1.45；重打 `v2ex-native-v0.1.45-release.apk`
