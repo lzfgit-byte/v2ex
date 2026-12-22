@@ -23,7 +23,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.BoxScope
@@ -33,7 +32,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -85,7 +83,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -93,7 +90,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
@@ -445,8 +441,8 @@ fun TopicDetailScreen(
                                 depth = node.depth,
                                 hasParentReply = parentOf.containsKey(node.reply.id),
                                 highlight = flashTarget == node.reply.id,
-                                onShowParent = { offset ->
-                                    // 气泡展示被回复的那条回复（树父楼层）：无上级则提示
+                                onShowParent = {
+                                    // 气泡展示被回复的那条回复（树父楼层）：无上级则提示；固定居中展示
                                     val parent =
                                         parentOf[node.reply.id]?.let { pid ->
                                             replyNodes.firstOrNull { it.reply.id == pid }?.reply
@@ -455,16 +451,7 @@ fun TopicDetailScreen(
                                         Toast.makeText(context, "这条回复没有上级回复", Toast.LENGTH_SHORT)
                                             .show()
                                     } else {
-                                        val rect = rowRects[node.reply.id]
-                                        parentBubble =
-                                            ReplyBubble(
-                                                target = parent,
-                                                position =
-                                                    Offset(
-                                                        (rect?.left ?: 0f) + offset.x,
-                                                        (rect?.top ?: 0f) + offset.y,
-                                                    ),
-                                            )
+                                        parentBubble = ReplyBubble(target = parent)
                                     }
                                 },
                                 onThank = { viewModel.thankReply(node.reply.id) },
@@ -506,7 +493,6 @@ fun TopicDetailScreen(
                     parentBubble?.let { bubble ->
                         ReplyParentBubble(
                             target = bubble.target,
-                            position = bubble.position,
                             onInternalLinkClick = { href -> handleInternalLink(href, navController, context) },
                             onDismiss = { parentBubble = null },
                         )
@@ -1042,7 +1028,7 @@ private fun ReplyItem(
     onReplyFloor: () -> Unit,
     onMemberClick: () -> Unit,
     onInternalLinkClick: (String) -> Unit,
-    onShowParent: (Offset) -> Unit,
+    onShowParent: () -> Unit,
     onRowPosition: (Long, Rect?) -> Unit,
 ) {
     val indent = (16 + depth.coerceAtMost(3) * 14).dp
@@ -1057,9 +1043,8 @@ private fun ReplyItem(
         }
     }
     var confirmThank by remember { mutableStateOf(false) }
-    // 行根位置与气泡按钮的行内锚点：气泡锚定按钮位置弹出
+    // 行根位置：覆盖画布按各回复行位置画连接线
     var rowRoot by remember { mutableStateOf(IntOffset.Zero) }
-    var buttonLocal by remember { mutableStateOf(Offset.Zero) }
     // 行位置上报给覆盖画布画连接线；回收离屏时清除记录，避免按旧位置绘制
     DisposableEffect(reply.id) { onDispose { onRowPosition(reply.id, null) } }
     Row(
@@ -1180,20 +1165,13 @@ private fun ReplyItem(
                         )
                     }
                 }
-                // 气泡入口：点按展示被回复的那条回复（树父楼层）内容，锚定按钮位置弹出
+                // 气泡入口：点按展示被回复的那条回复（树父楼层）内容，固定居中弹出
                 if (hasParentReply) {
                     Icon(
                         Icons.Filled.Forum,
                         contentDescription = "被回复的内容",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier =
-                            Modifier.size(16.dp)
-                                .onGloballyPositioned { coordinates ->
-                                    val bounds = coordinates.boundsInRoot()
-                                    buttonLocal =
-                                        Offset(bounds.center.x - rowRoot.x, bounds.center.y - rowRoot.y)
-                                }
-                                .clickable(onClick = { onShowParent(buttonLocal) }),
+                        modifier = Modifier.size(16.dp).clickable(onClick = onShowParent),
                     )
                 }
             }
@@ -1278,20 +1256,19 @@ private fun ReferenceQuote(
     }
 }
 
-/** 回复气泡状态：被回复的那条回复 + 锚点（根坐标） */
+/** 回复气泡状态：被回复的那条回复（固定居中展示，不锚定按钮） */
 private data class ReplyBubble(
     val target: Reply,
-    val position: Offset,
 )
 
 /**
- * 回复气泡：回复行内按钮触发，展示被回复的那条回复（树父楼层）内容，锚定按钮位置弹出、
- * 点气泡外收起；内容与列表一致富文本渲染（表情/图片显示为图，点图放大、站内链接应用内跳转）。
+ * 回复气泡：回复行内按钮触发，展示被回复的那条回复（树父楼层）内容，固定屏幕居中弹出、
+ * 点气泡外收起（不跟随按钮位置）；内容与列表一致富文本渲染（表情/图片显示为图，点图放大、
+ * 站内链接应用内跳转）。
  */
 @Composable
 private fun ReplyParentBubble(
     target: Reply,
-    position: Offset,
     onInternalLinkClick: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -1299,20 +1276,11 @@ private fun ReplyParentBubble(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val density = LocalDensity.current
-            val cardWidth = 300.dp
-            val cardWidthPx = with(density) { cardWidth.toPx() }
-            val bottomGuardPx = with(density) { 96.dp.toPx() }
-            val xMax = (constraints.maxWidth - cardWidthPx).coerceAtLeast(0f)
-            val yMax = (constraints.maxHeight - bottomGuardPx).coerceAtLeast(0f)
-            val x = position.x.coerceIn(0f, xMax)
-            val y = position.y.coerceIn(0f, yMax)
-            Box(Modifier.fillMaxSize().clickable(onClick = onDismiss)) {
-                Column(
-                    modifier =
-                        Modifier.offset { IntOffset(x.toInt(), y.toInt()) }
-                            .width(cardWidth)
+        Box(Modifier.fillMaxSize().clickable(onClick = onDismiss), contentAlignment = Alignment.Center) {
+            Column(
+                modifier =
+                    Modifier.fillMaxWidth(0.8f)
+                        .widthIn(max = 480.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             // 气泡内触摸就地消费：不穿透到收起遮罩
@@ -1353,4 +1321,3 @@ private fun ReplyParentBubble(
             }
         }
     }
-}
