@@ -1,5 +1,6 @@
 package com.v2exnative.core.data.parse
 
+import com.v2exnative.core.model.ActivityBar
 import com.v2exnative.core.model.Member
 import com.v2exnative.core.model.MemberReplyItem
 import com.v2exnative.core.model.Profile
@@ -42,6 +43,30 @@ object MemberParser {
                     .select(".balance_area")
                     .firstOrNull { it.html()?.contains("/static/img/gold") == true }
         return extractBalance(element?.html())
+    }
+
+    /** 侧栏签到进度条：填充 div 内联宽度百分比 + 填充档位类对应颜色（站点 CSS：done/almost/half/fourth/start） */
+    fun parseActivityBar(document: Document): ActivityBar? {
+        val fill = document.selectFirst("#member-activity .member-activity-bar > div") ?: return null
+        val percent =
+            Regex("width\\s*:\\s*(\\d+(?:\\.\\d+)?)%")
+                .find(fill.attr("style"))
+                ?.groupValues?.get(1)?.toFloatOrNull()?.toInt()
+                ?: return null
+        val tier =
+            fill.className()
+                .split(' ')
+                .firstOrNull { it.startsWith("member-activity-") }
+                ?.removePrefix("member-activity-")
+        val colorHex =
+            when (tier) {
+                "almost" -> "#FFA800"
+                "half" -> "#7EC222"
+                "fourth" -> "#A9DE62"
+                "start" -> "#CCCCCC"
+                else -> "#333333"
+            }
+        return ActivityBar(percent.coerceIn(0, 100), colorHex)
     }
 
     private fun String?.digitsOrNull(): Int? =

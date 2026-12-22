@@ -4,6 +4,7 @@ import com.v2exnative.core.data.CheckinStore
 import com.v2exnative.core.data.net.V2exBizError
 import com.v2exnative.core.data.net.V2exClient
 import com.v2exnative.core.data.net.originOf
+import com.v2exnative.core.data.parse.BalanceParser
 import com.v2exnative.core.data.parse.MemberParser
 import org.jsoup.nodes.Document
 
@@ -163,10 +164,8 @@ class AuthRepository(
         MemberParser.parseCurrentBalance(balance).let {
             client.profileStore.updateBalance(it.gold, it.silver, it.bronze)
         }
-        val row = balance.select("tr").firstOrNull { it.text().contains("每日登录") }
-        return row?.select("td")?.firstNotNullOfOrNull { td ->
-            Regex("(\\d+)").find(td.text())?.value?.toIntOrNull()
-        } ?: 0
+        // 提示文案用签到获取的铜币（获取历史数额列），而非账户余额总数
+        return BalanceParser.parseDailyReward(balance) ?: 0
     }
 
     fun isLogined(document: Document): Boolean {

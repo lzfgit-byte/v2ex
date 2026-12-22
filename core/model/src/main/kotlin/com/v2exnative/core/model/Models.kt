@@ -187,6 +187,12 @@ data class BalanceEntry(
     val description: String,
 )
 
+/** 侧栏签到进度条（#member-activity）：内联宽度百分比 + 填充档位类对应颜色（站点 CSS 档位 done/almost/half/fourth/start） */
+data class ActivityBar(
+    val percent: Int,
+    val colorHex: String,
+)
+
 /** 记事本条目（服务端 /notes）：标题为内容首行（站点截断），info 为字符数·日期；
  *  文件夹行（站点原生 /notes 文件夹）isFolder=true，folderName 为 URL 名 */
 data class Note(

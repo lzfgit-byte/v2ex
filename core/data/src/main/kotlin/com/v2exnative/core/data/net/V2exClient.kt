@@ -1,6 +1,7 @@
 package com.v2exnative.core.data.net
 
 import android.content.Context
+import com.v2exnative.core.data.CheckinStore
 import com.v2exnative.core.data.NavNodesStore
 import com.v2exnative.core.data.RecentTopicsStore
 import com.v2exnative.core.data.parse.MyParser
@@ -39,6 +40,7 @@ class V2exClient(
     private val recentTopicsStore: RecentTopicsStore? = null,
     private val navNodesStore: NavNodesStore? = null,
     private val imgurUploadStore: ImgurUploadStore? = null,
+    private val checkinStore: CheckinStore? = null,
 ) {
     val cookieJar = PersistentCookieJar(context)
     val profileStore = ProfileStore()
@@ -392,6 +394,10 @@ class V2exClient(
                     document.selectFirst("#Rightbar .light-toggle") != null
             if (hasProfile) {
                 MemberParser.parseProfile(document)?.let(profileStore::update)
+                // 侧栏签到进度条：随登录态在响应钩子刷新（区块存在才更新）
+                checkinStore?.let { store ->
+                    MemberParser.parseActivityBar(document)?.let(store::updateActivityBar)
+                }
             } else if (
                 document.selectFirst("#Top div.tools > a:nth-child(3)")
                     ?.attr("href")

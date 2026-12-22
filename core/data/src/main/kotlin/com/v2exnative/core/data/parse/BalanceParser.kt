@@ -23,6 +23,14 @@ object BalanceParser {
             )
         }
 
+    /** 签到奖励铜币：获取历史「每日活跃度奖励」行数额列（兼容旧标签「每日登录」）；缺失 null */
+    fun parseDailyReward(document: Document): Int? =
+        parseHistory(document)
+            .firstOrNull { entry ->
+                entry.type.contains("每日活跃度奖励") || entry.type.contains("每日登录")
+            }
+            ?.amount?.let { amountText -> Regex("(\\d+)").find(amountText)?.value?.toIntOrNull() }
+
     /** 总页数（页码输入框 max）；缺失时 null */
     fun parseMaxPage(document: Document): Int? =
         document.selectFirst("input.page_input")?.attr("max")?.toIntOrNull()

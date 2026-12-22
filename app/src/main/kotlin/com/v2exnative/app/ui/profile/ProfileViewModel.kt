@@ -11,6 +11,7 @@ import com.v2exnative.app.settings.ThemeMode
 import com.v2exnative.app.update.NewVersion
 import com.v2exnative.app.update.UpdateChecker
 import com.v2exnative.core.data.V2ex
+import com.v2exnative.core.model.ActivityBar
 import com.v2exnative.core.model.Profile
 import com.v2exnative.core.model.ReleaseInfo
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +41,9 @@ class ProfileViewModel(private val settingsRepository: SettingsRepository) : Vie
                 SharingStarted.Eagerly,
                 V2ex.client.profileStore.profile.value?.myNotification ?: 0,
             )
+
+    /** 侧栏签到进度条（响应钩子刷新）：顶栏标题展示 */
+    val checkinActivity: StateFlow<ActivityBar?> = V2ex.checkinStore.activityBar
 
     /** 检查签到进行中 */
     private val _checkingIn = MutableStateFlow(false)

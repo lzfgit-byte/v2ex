@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -64,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -108,6 +110,7 @@ fun ProfileScreen(
     // 启动后台检查检出的新版本（红点标识）与手动检查 loading
     val updateAvailable by viewModel.updateAvailable.collectAsState()
     val checkingUpdate by viewModel.checkingUpdate.collectAsState()
+    val checkinActivity by viewModel.checkinActivity.collectAsState()
     val context = LocalContext.current
     var confirmSignout by remember { mutableStateOf(false) }
 
@@ -122,7 +125,41 @@ fun ProfileScreen(
         if (profile != null) viewModel.probeCheckin()
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("我的") }) }) { padding ->
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("我的")
+                        checkinActivity?.let { bar ->
+                            Spacer(Modifier.width(10.dp))
+                            // 签到进度条对齐站点侧栏：轨道浅灰、填充取站点档位颜色
+                            Box(
+                                Modifier.width(96.dp)
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(Color(0xFFF0F0F0)),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                Box(
+                                    Modifier.fillMaxWidth(bar.percent / 100f)
+                                        .height(4.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(Color(android.graphics.Color.parseColor(bar.colorHex)))
+                                )
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                "${bar.percent}%",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            )
+        }
+    ) { padding ->
         updateMessage?.let { updateText ->
             AlertDialog(
                 onDismissRequest = viewModel::clearUpdate,

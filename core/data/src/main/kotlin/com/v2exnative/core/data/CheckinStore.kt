@@ -1,6 +1,10 @@
 package com.v2exnative.core.data
 
 import android.content.Context
+import com.v2exnative.core.model.ActivityBar
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.time.LocalDate
 
 /**
@@ -15,6 +19,14 @@ class CheckinStore(context: Context) {
     private val prefs =
         context.applicationContext.getSharedPreferences("checkin", Context.MODE_PRIVATE)
 
+    /** 侧栏签到进度条（响应钩子刷新，内存态；退出登录清除） */
+    private val _activityBar = MutableStateFlow<ActivityBar?>(null)
+    val activityBar: StateFlow<ActivityBar?> = _activityBar.asStateFlow()
+
+    fun updateActivityBar(bar: ActivityBar) {
+        _activityBar.value = bar
+    }
+
     /** 今日是否已确认签到（缓存命中：无需再探测站点） */
     fun isCheckedInToday(): Boolean = prefs.getString(KEY_CHECKED_IN_DATE, null) == today()
 
@@ -26,6 +38,7 @@ class CheckinStore(context: Context) {
     /** 清除缓存（退出登录时调用：同日再次登录会重新探测一次） */
     fun clear() {
         prefs.edit().remove(KEY_CHECKED_IN_DATE).apply()
+        _activityBar.value = null
     }
 
     private fun today(): String = LocalDate.now().toString()

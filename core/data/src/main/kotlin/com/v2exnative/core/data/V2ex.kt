@@ -41,6 +41,8 @@ object V2ex {
     lateinit var navNodesStore: NavNodesStore
     lateinit var imgurUploadStore: ImgurUploadStore
     lateinit var draftStore: DraftStore
+    lateinit var checkinStore: CheckinStore
+        private set
     lateinit var notesRepository: NotesRepository
         private set
     lateinit var tagRepository: TagRepository
@@ -76,6 +78,7 @@ object V2ex {
             navNodesStore = NavNodesStore(appContext)
             imgurUploadStore = ImgurUploadStore(appContext)
             draftStore = DraftStore(appContext)
+            checkinStore = CheckinStore(appContext)
             client =
                 V2exClient(
                     appContext,
@@ -84,8 +87,9 @@ object V2ex {
                     recentTopicsStore,
                     navNodesStore,
                     imgurUploadStore,
+                    checkinStore,
                 )
-            authRepository = AuthRepository(client, CheckinStore(appContext))
+            authRepository = AuthRepository(client, checkinStore)
             searchRepository = SearchRepository(client)
             nodeRepository = NodeRepository(client)
             topicRepository = TopicRepository(client, nodeRepository)

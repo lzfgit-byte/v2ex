@@ -1,5 +1,7 @@
 package com.v2exnative.core.data
 
+import com.v2exnative.core.data.parse.BalanceParser
+import com.v2exnative.core.data.parse.MemberParser
 import com.v2exnative.core.data.parse.ReplyParser
 import com.v2exnative.core.data.parse.TopicParser
 import com.v2exnative.core.data.parse.XnaParser
@@ -894,5 +896,55 @@ class ParserTest {
         report.appendLine("groups=${groups.size}")
         groups.forEach { report.appendLine("group=${it.title} nodes=${it.nodeNames.size}") }
         File("../../tmp/diag_nav.txt").writeText(report.toString())
+    }
+
+    @Test
+    fun `parse activity bar progress and tier color`() {
+        val html =
+            """
+            <div id="Wrapper">
+              <div id="Rightbar">
+                <div class="cell" id="member-activity">
+                  <div class="member-activity-bar">
+                    <div class="member-activity-almost" style="width: 78%;"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            """.trimIndent()
+
+        val bar = MemberParser.parseActivityBar(Jsoup.parse(html))
+
+        assertEquals(78, bar?.percent)
+        assertEquals("#FFA800", bar?.colorHex)
+    }
+
+    @Test
+    fun `parse daily reward from balance history amount column`() {
+        val html =
+            """
+            <table class="data">
+              <tr>
+                <td class="h">时间</td><td class="h">类型</td><td class="h">数额</td>
+                <td class="h">余额</td><td class="h">描述</td>
+              </tr>
+              <tr>
+                <td class="d"><small class="gray">2026-12-22 18:19:19 +08:00</small></td>
+                <td class="d">创建回复</td>
+                <td class="d" style="text-align: right;"><span class="negative"><strong>-8.0</strong></span></td>
+                <td class="d" style="text-align: right;">19986.98</td>
+                <td class="d"><span class="gray">创建了长度为 46 个字符的回复 › <a href="/t/1266429">nttest1nativeclie</a></span></td>
+              </tr>
+              <tr>
+                <td class="d"><small class="gray">2026-12-22 17:26:15 +08:00</small></td>
+                <td class="d">每日活跃度奖励</td>
+                <td class="d" style="text-align: right;"><span class="positive"><strong>43.0</strong></span></td>
+                <td class="d" style="text-align: right;">19994.98</td>
+                <td class="d"><span class="gray">20261222 的每日活跃度奖励 43 铜币</span></td>
+              </tr>
+            </table>
+            """.trimIndent()
+
+        assertEquals(43, BalanceParser.parseDailyReward(Jsoup.parse(html)))
     }
 }
