@@ -4,6 +4,37 @@
 
 ---
 
+### 2026-12-22 18:20 · `67c15ec` chore: 版本号递增 0.1.34/code 35, release 包推送下载目录
+
+- versionCode 34→35、versionName 0.1.33→0.1.34；重打 `v2ex-native-v0.1.34-release.apk`（约 12 MB），
+  校验 versionCode=35 / versionName=0.1.34；平板覆盖安装调试真机验证；推送平板 `/sdcard/Download/`
+  与 PC 下载目录，移除旧包。本轮未发 GitHub Release（约定：仅用户明确要求时发布）。
+
+### 2026-12-22 18:18 · `d6290bd` feat: 我的页历史最热换成检查更新(GitHub Releases 版本比对)
+
+- 「我的」菜单「历史最热」瓦片换成「检查更新」（系统更新图标、非路由入口直接回调）：拉 GitHub
+  Releases latest tag 与当前版本逐段比较；弹窗结果：发现新版本显示「发现新版本 vX（当前 vY）」、
+  确认「前往下载」浏览器打开 release 页；已是最新显示「当前已是最新版本」确认「知道了」；拉取失败
+  显示失败原因；检查进行中重复点击忽略。
+- 删除历史最热屏与 VM、路由及 v2exday 按日接口（`TopicRepository.hotest`）；README/ui.md 同步。
+
+### 2026-12-22 18:16 · `2b1ddd6` fix: 状态栏图标颜色随主题时钟日期保持可见
+
+- 状态栏底色随主题（亮白/暗深灰）但图标颜色留系统默认白图标：浅色主题下白底白字时钟日期完全看不见；
+  按主题设置 `WindowInsetsControllerCompat.isAppearanceLightStatusBars`（亮底深图标、暗底浅图标），
+  Compat 包装兼容 minSdk 26（API 30 以下回退系统标志位）。
+
+### 2026-12-22 18:14 · `5217184` fix: 小尺寸内嵌图等比放大到内联表情尺寸与文字保持比例
+
+- 正文/回复里小尺寸内嵌图（如 20px 表情图）此前按物理像素直显，高密屏上比正文还小；现在宽高均小于
+  内联表情目标尺寸（字号×1.3 倍）时等比放大到该尺寸，与文字保持比例，大图不受影响。
+
+### 2026-12-22 18:12 · `f66f6e7` fix: 站内链接支持任意 v2ex 域名变体应用内打开
+
+- `sitePathOf` 此前只认 www/edge/自定义域名：回复里 hk.v2ex.com 等域名变体链接跳浏览器；现在任意
+  `*.v2ex.com` 子域与自定义域名绝对地址统一归一为站内路径应用内导航（`/t/` 详情、`/go/` 节点、
+  `/member/` 用户主页）。
+
 ### 2026-12-21 23:16 · `1edc1ff` chore: 发布 GitHub Release v0.1.33 并上传 release 包
 
 - 用户明确要求下创建 GitHub Release `v0.1.33`，上传基于 `1edc1ff` 构建的
