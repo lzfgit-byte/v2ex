@@ -7,8 +7,8 @@
 ### 2026-12-22 21:54 · `09bf957` chore: 版本号递增 0.1.53/code 54, release 包推送下载目录
 
 - versionCode 53→54、versionName 0.1.52→0.1.53；重打 `v2ex-native-v0.1.53-release.apk`
-  （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包。本轮未发 GitHub Release
-  （约定：仅用户明确要求时发布）。
+  （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包；应用户要求发布 GitHub
+  Release `v0.1.53`（上传 APK）并删除历史 release（v0.1.47 / v0.1.42 / v0.1.41）。
 
 ### 2026-12-22 21:54 · `04ca2e0` feat: 未读提醒整行可点跳转进帖, 不只蓝色主题标题
 
