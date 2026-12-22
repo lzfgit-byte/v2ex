@@ -45,10 +45,6 @@ class TopicDetailViewModel(private val topicId: Long) : ViewModel() {
                         loading = false,
                     )
                 }
-                // 顺带加载用户标签（V2Next 约定：存站点记事本条目）；不阻塞页面
-                if (V2ex.client.profileStore.profile.value != null) {
-                    viewModelScope.launch { runCatching { V2ex.tagRepository.refresh() } }
-                }
                 // 记录最近浏览（「最近浏览」页数据源之一，对应 V2Fun 的应用内浏览记录）
                 val topic = detail.topic
                 V2ex.recentTopicsStore.record(

@@ -33,6 +33,10 @@ class MainActivity : ComponentActivity() {
         // 恢复完成后补启动自动签到（今日未签到才签到，静默不打扰）
         lifecycleScope.launch {
             V2ex.client.resumeSession()
+            // 登录态恢复同样拉取用户标签（标签仅登录/恢复时拉取、增删写回成功后再同步）
+            if (V2ex.client.profileStore.profile.value != null) {
+                runCatching { V2ex.tagRepository.refresh() }
+            }
             AutoCheckin.runOnLaunch(this@MainActivity)
         }
         // 启动后台静默检查更新：不弹窗，有新版本时「我的」检查更新入口标红点

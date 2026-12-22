@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * 用户标签：与 V2Next 脚本共用存储——/notes 里标题前缀 "--用户标签--" 的条目，
  * 正文 = 前缀 + {"用户名":["标签",...]}。
  * [refresh] 读取标签；[addTag]/[removeTag] 乐观更新并立即写回，失败回滚。
+ * 拉取时机仅登录（含 2FA）与登录态恢复；[save] 写回成功后再拉取同步；开帖/进用户页不逐次刷新。
  */
 class TagRepository(private val client: V2exClient) {
 
@@ -23,38 +24,23 @@ class TagRepository(private val client: V2exClient) {
     /** 标签记事本条目 id（懒创建：首次写回时才建条目） */
     private var noteId: Long? = null
 
-    /** 本进程是否已刷新过、上次结果与刷新时刻：间隔守卫依据（见 [refresh]） */
-    private var refreshed = false
-    private var lastResult = false
-    private var lastRefreshAt = 0L
-
     /** 读取标签：/notes 列表找标签条目 → 编辑页正文解析；条目不存在时置空（不建条目） */
-    suspend fun refresh(): Boolean {
-        // 间隔守卫：开帖/进用户页都会顺带刷新，间隔内复用上次结果不再请求网络
-        if (refreshed && System.currentTimeMillis() - lastRefreshAt < REFRESH_INTERVAL_MS) {
-            return lastResult
-        }
-        val ok =
-            runCatching {
-                    val note = findTagNote()
-                    if (note == null) {
-                        noteId = null
-                        _tags.value = emptyMap()
-                        return@runCatching false
-                    }
-                    val content =
-                        NotesParser.parseEditorContent(client.getDocument("/notes/edit/${note.id}"))
-                            .orEmpty()
-                    noteId = note.id
-                    _tags.value = TagParser.parseNoteContent(content)
-                    true
+    suspend fun refresh(): Boolean =
+        runCatching {
+                val note = findTagNote()
+                if (note == null) {
+                    noteId = null
+                    _tags.value = emptyMap()
+                    return@runCatching false
                 }
-                .getOrDefault(false)
-        refreshed = true
-        lastResult = ok
-        lastRefreshAt = System.currentTimeMillis()
-        return ok
-    }
+                val content =
+                    NotesParser.parseEditorContent(client.getDocument("/notes/edit/${note.id}"))
+                        .orEmpty()
+                noteId = note.id
+                _tags.value = TagParser.parseNoteContent(content)
+                true
+            }
+            .getOrDefault(false)
 
     /** 添加标签：已存在则跳过；乐观更新后写回，失败回滚 */
     suspend fun addTag(username: String, tag: String): Boolean {
@@ -95,7 +81,7 @@ class TagRepository(private val client: V2exClient) {
                 }
                 .isSuccess
         if (!ok) _tags.value = before
-        else lastRefreshAt = System.currentTimeMillis()
+        else refresh()
         return ok
     }
 
@@ -119,9 +105,4 @@ class TagRepository(private val client: V2exClient) {
         Regex("/notes/(\\d+)").find(finalUrl)?.groupValues?.get(1)?.toLongOrNull()
             }
             .getOrNull()
-
-    private companion object {
-        /** 标签刷新间隔：间隔内不重复拉 /notes 与编辑页（增删写回成功后即时记时） */
-        const val REFRESH_INTERVAL_MS = 5 * 60 * 1000L
-    }
 }
