@@ -4,6 +4,18 @@
 
 ---
 
+### 2026-12-22 21:45 · `ca3bba7` chore: 版本号递增 0.1.51/code 52, release 包推送下载目录
+
+- versionCode 51→52、versionName 0.1.50→0.1.51；重打 `v2ex-native-v0.1.51-release.apk`
+  （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包。本轮未发 GitHub Release
+  （约定：仅用户明确要求时发布）。
+
+### 2026-12-22 21:45 · `6faf413` feat: 被回复内容气泡改固定屏幕居中展示
+
+- 气泡不再锚定回复脚注按钮位置弹出（位置随按钮跳动）：改固定屏幕居中（宽 80% 上限 480dp），
+  遮罩点外收起保留；移除按钮行内锚点上报与 offset 定位逻辑。
+- 真机验证：子回复脚注气泡按钮点按后气泡固定居中展示（带遮罩）。
+
 ### 2026-12-22 21:40 · `13f7679` chore: 版本号递增 0.1.50/code 51, release 包推送下载目录
 
 - versionCode 50→51、versionName 0.1.49→0.1.50；重打 `v2ex-native-v0.1.50-release.apk`
