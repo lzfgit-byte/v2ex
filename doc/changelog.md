@@ -4,6 +4,23 @@
 
 ---
 
+### 2026-12-22 20:11 · `ae9150d` chore: 版本号递增 0.1.43/code 44, release 包推送下载目录
+
+- versionCode 43→44、versionName 0.1.42→0.1.43；重打 `v2ex-native-v0.1.43-release.apk`
+  （约 12 MB），校验 versionCode=44 / versionName=0.1.43；推送平板 `/sdcard/Download/` 与 PC
+  下载目录，移除旧包。本轮未发 GitHub Release（约定：仅用户明确要求时发布）。
+
+### 2026-12-22 20:11 · `c1d7e9a` feat: 我的顶栏展示侧栏签到进度条颜色进度, 签到提示改获取铜币数额
+
+- 「我的」顶栏标题展示侧栏签到进度条：轨道浅灰、填充取站点档位颜色（done/almost/half/
+  fourth/start）并旁标百分比；数据来自登录态页面侧栏 `#member-activity` 的内联宽度百分比
+  与填充档位类，响应钩子随登录态刷新（CheckinStore 内存态、退出登录清除）。
+- 签到提示改本次获取铜币数额：新增 `BalanceParser.parseDailyReward` 取获取历史
+  「每日活跃度奖励」行数额列（兼容旧标签「每日登录」），替换旧「每日登录」行首数字解析
+  （新标签不匹配、且首数字取到时间列年份）。
+- 补解析器单元测试（进度条百分比与档位颜色、奖励数额列）；真机验证：0.1.43 我的顶栏
+  满格深色进度条与 100%（今日已签到 done 档），页脚版本正确。
+
 ### 2026-12-22 19:52 · `9c567d4` chore: 版本号递增 0.1.42/code 43, release 包推送下载目录
 
 - versionCode 42→43、versionName 0.1.41→0.1.42；重打 `v2ex-native-v0.1.42-release.apk`
