@@ -53,7 +53,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -68,6 +67,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -126,7 +126,8 @@ fun ProfileScreen(
         if (profile != null) viewModel.probeCheckin()
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("我的") }) }) { padding ->
+    // 细顶栏（标注：高度缩掉三分之二）：64dp → 21dp，标题文字同步缩小
+    Scaffold(topBar = { SlimTopBar() }) { padding ->
         updateMessage?.let { updateText ->
             AlertDialog(
                 onDismissRequest = viewModel::clearUpdate,
@@ -320,15 +321,37 @@ fun ProfileScreen(
                     )
                 }
 
+                // 版本页脚居中（对齐标注）
                 Text(
                     text = "V2EX Native · ${BuildConfig.VERSION_NAME}",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 12.dp),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 )
             }
             }
         }
+    }
+}
+
+/** 细顶栏：高度缩掉 Material3 TopAppBar 的三分之二（64dp → 21dp），标题 13sp 中等字重左对齐 */
+@Composable
+private fun SlimTopBar() {
+    Row(
+        modifier =
+            Modifier.fillMaxWidth()
+                .height(21.dp)
+                .background(MaterialTheme.colorScheme.surface),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "我的",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(start = 16.dp),
+        )
     }
 }
 
