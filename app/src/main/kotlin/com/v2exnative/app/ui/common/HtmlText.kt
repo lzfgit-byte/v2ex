@@ -72,6 +72,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
 import kotlin.math.min
+import kotlin.math.max
 
 /** Compose 颜色转 Android color int（避免依赖 toColorInt 扩展） */
 private fun Color.toAndroidColor(): Int =
@@ -621,7 +622,10 @@ class WebImageGetter(
                 if (!response.isSuccessful) return@use false
                 val bytes = response.body?.bytes() ?: return@use false
                 val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@use false
-                val scaled = scaleToWidth(bitmap, MAX_WIDTH_PX)
+                // 小尺寸内嵌图（如 20px 表情图）按物理像素直显在高密屏上比正文还小；
+                // 放大到内联表情尺寸（字号×倍数）与文字保持比例
+                val sized = scaleInlineEmoticon(bitmap)
+                val scaled = scaleToWidth(sized, MAX_WIDTH_PX)
                 // 展示限高：内联图高度不超过 1/3 屏（等比缩，避免长截图撑满整屏）
                 val capped = capHeight(scaled, context.resources.displayMetrics.heightPixels / 3)
                 val drawable = BitmapDrawable(context.resources, capped)
@@ -680,6 +684,20 @@ class WebImageGetter(
         if (bitmap.width <= maxWidth) return bitmap
         val height = (bitmap.height * maxWidth.toFloat() / bitmap.width).toInt().coerceAtLeast(1)
         return Bitmap.createScaledBitmap(bitmap, maxWidth, height, true)
+    }
+
+    /** 小图放大到内联表情尺寸：宽高均小于目标才放大（保持比例），大图不受影响 */
+    private fun scaleInlineEmoticon(bitmap: Bitmap): Bitmap {
+        val target =
+            (emoticonDp * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+        if (bitmap.width >= target || bitmap.height >= target) return bitmap
+        val scale = target.toFloat() / min(bitmap.width, bitmap.height)
+        return Bitmap.createScaledBitmap(
+            bitmap,
+            max(1, (bitmap.width * scale).toInt()),
+            max(1, (bitmap.height * scale).toInt()),
+            true,
+        )
     }
 
     private fun capHeight(bitmap: Bitmap, maxHeight: Int): Bitmap {
