@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -44,6 +45,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -73,6 +75,7 @@ import com.v2exnative.app.BuildConfig
 import com.v2exnative.app.settings.SettingsRepository
 import com.v2exnative.app.settings.ThemeMode
 import com.v2exnative.app.ui.common.CoinBalance
+import com.v2exnative.app.ui.common.HtmlText
 import com.v2exnative.app.ui.common.RedDot
 import com.v2exnative.app.ui.common.UnreadRed
 import com.v2exnative.app.ui.common.openExternal
@@ -99,6 +102,8 @@ fun ProfileScreen(
     val message by viewModel.message.collectAsState()
     val updateMessage by viewModel.updateMessage.collectAsState()
     val updateUrl by viewModel.updateUrl.collectAsState()
+    val updateInfo by viewModel.updateInfo.collectAsState()
+    val downloadProgress by viewModel.downloadProgress.collectAsState()
     val context = LocalContext.current
     var confirmSignout by remember { mutableStateOf(false) }
 
@@ -118,15 +123,61 @@ fun ProfileScreen(
             AlertDialog(
                 onDismissRequest = viewModel::clearUpdate,
                 title = { Text("检查更新") },
-                text = { Text(updateText) },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            updateUrl?.let { openExternal(context, it) }
-                            viewModel.clearUpdate()
+                text = {
+                    Column {
+                        Text(updateText, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                        updateInfo?.let { release ->
+                            Spacer(Modifier.height(8.dp))
+                            if (release.notesHtml.isNotBlank()) {
+                                // 更新日志：与正文/回复同一解析链渲染（表情/图片显示为图），限高滚动
+                                HtmlText(
+                                    html = release.notesHtml,
+                                    fontSize = 13.sp,
+                                    textColor = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
+                                )
+                            } else {
+                                Text(
+                                    "该版本没有更新日志",
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
-                    ) {
-                        Text(if (updateUrl != null) "前往下载" else "知道了")
+                        downloadProgress?.let { percent ->
+                            Spacer(Modifier.height(8.dp))
+                            LinearProgressIndicator(
+                                progress = { percent / 100f },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "下载中 $percent%",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // 应用内下载：流式下载 APK 后调系统安装器；下载中禁用防重复点击
+                        if (updateInfo != null) {
+                            TextButton(
+                                onClick = { viewModel.downloadUpdate(context) },
+                                enabled = downloadProgress == null,
+                            ) {
+                                Text("应用内下载")
+                            }
+                        }
+                        TextButton(
+                            onClick = {
+                                updateUrl?.let { openExternal(context, it) }
+                                viewModel.clearUpdate()
+                            }
+                        ) {
+                            Text(if (updateUrl != null) "浏览器打开" else "知道了")
+                        }
                     }
                 },
             )

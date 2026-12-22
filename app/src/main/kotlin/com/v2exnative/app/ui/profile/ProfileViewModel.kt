@@ -1,5 +1,8 @@
 package com.v2exnative.app.ui.profile
 
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.v2exnative.app.BuildConfig
@@ -7,6 +10,8 @@ import com.v2exnative.app.settings.SettingsRepository
 import com.v2exnative.app.settings.ThemeMode
 import com.v2exnative.core.data.V2ex
 import com.v2exnative.core.data.net.V2exClient
+import com.v2exnative.core.data.parse.GithubReleaseParser
+import com.v2exnative.core.model.ReleaseInfo
 import com.v2exnative.core.model.Profile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.math.max
 
@@ -103,6 +109,14 @@ class ProfileViewModel(private val settingsRepository: SettingsRepository) : Vie
     private val _updateUrl = MutableStateFlow<String?>(null)
     val updateUrl: StateFlow<String?> = _updateUrl.asStateFlow()
 
+    /** 有新版本时的 release 信息（更新日志 + APK 直链）；拉取失败为 null */
+    private val _updateInfo = MutableStateFlow<ReleaseInfo?>(null)
+    val updateInfo: StateFlow<ReleaseInfo?> = _updateInfo.asStateFlow()
+
+    /** 应用内下载进度（百分比）；null 未在下载 */
+    private val _downloadProgress = MutableStateFlow<Int?>(null)
+    val downloadProgress: StateFlow<Int?> = _downloadProgress.asStateFlow()
+
     fun checkUpdate() {
         if (_checkingUpdate.value) return
         viewModelScope.launch {
@@ -115,6 +129,9 @@ class ProfileViewModel(private val settingsRepository: SettingsRepository) : Vie
             } else if (isNewer(release.first, current)) {
                 _updateMessage.value = "发现新版本 ${release.first}（当前 ${current}）"
                 _updateUrl.value = release.second
+                _updateInfo.value =
+                    runCatching { withContext(Dispatchers.IO) { GitHubReleases.releaseInfo(release.second) } }
+                        .getOrNull()
             } else {
                 _updateMessage.value = "当前已是最新版本 ${current}"
             }
@@ -125,6 +142,37 @@ class ProfileViewModel(private val settingsRepository: SettingsRepository) : Vie
     fun clearUpdate() {
         _updateMessage.value = null
         _updateUrl.value = null
+        _updateInfo.value = null
+        _downloadProgress.value = null
+    }
+
+    /** 应用内下载：APK 流式下载到 cache/update（带进度），完成后 FileProvider 调系统安装器 */
+    fun downloadUpdate(context: Context) {
+        val info = _updateInfo.value ?: return
+        if (_downloadProgress.value != null) return
+        viewModelScope.launch {
+            _downloadProgress.value = 0
+            val dir = File(context.cacheDir, "update")
+            dir.mkdirs()
+            val file = File(dir, "v2ex-native-${info.version}-release.apk")
+            val downloaded =
+                withContext(Dispatchers.IO) {
+                    runCatching { GitHubReleases.download(info.apkUrl, file) { _downloadProgress.value = it } }
+                        .getOrDefault(false)
+                }
+            _downloadProgress.value = null
+            if (!downloaded) {
+                _message.value = "下载失败：请重试或用浏览器打开下载"
+                return@launch
+            }
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            clearUpdate()
+        }
     }
 
     /** 语义化版本比较：latest 各段逐位大于 current 才提示更新 */
@@ -169,6 +217,41 @@ class ProfileViewModel(private val settingsRepository: SettingsRepository) : Vie
                     ?: return null
                 return tag to url
             }
+        }
+
+        /** release 页：只拉 HTML，更新日志与直链解析在 core/data 解析器 */
+        fun releaseInfo(pageUrl: String): ReleaseInfo? {
+            val request =
+                Request.Builder().url(pageUrl).header("User-Agent", V2exClient.USER_AGENT).get().build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return null
+                return GithubReleaseParser.parseReleasePage(response.body?.string().orEmpty(), pageUrl)
+            }
+        }
+
+        /** APK 流式下载落到文件，回调百分比进度 */
+        fun download(url: String, file: File, onProgress: (Int) -> Unit): Boolean {
+            val request =
+                Request.Builder().url(url).header("User-Agent", V2exClient.USER_AGENT).get().build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return false
+                val total = response.body?.contentLength() ?: -1L
+                val input = response.body?.byteStream() ?: return false
+                input.use { source ->
+                    file.outputStream().use { sink ->
+                        val buffer = ByteArray(16 * 1024)
+                        var done = 0L
+                        while (true) {
+                            val read = source.read(buffer)
+                            if (read < 0) break
+                            sink.write(buffer, 0, read)
+                            done += read
+                            if (total > 0) onProgress(((done * 100) / total).toInt().coerceIn(0, 100))
+                        }
+                    }
+                }
+            }
+            return true
         }
     }
 }

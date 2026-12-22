@@ -141,6 +141,14 @@ data class MemberReplyItem(
     val parsedContent: String? = null,
 )
 
+/** GitHub Release 信息（检查更新发现新版本弹窗）：更新日志正文 HTML、APK 直链、release 页地址 */
+data class ReleaseInfo(
+    val version: String,
+    val notesHtml: String,
+    val apkUrl: String,
+    val pageUrl: String,
+)
+
 /** 排行榜条目（/top/rich 财富榜、/top/player 消费榜） */
 data class RankEntry(
     val username: String,
