@@ -8,7 +8,8 @@
 
 - versionCode 42→43、versionName 0.1.41→0.1.42；重打 `v2ex-native-v0.1.42-release.apk`
   （约 12 MB），校验 versionCode=43 / versionName=0.1.42；推送平板 `/sdcard/Download/` 与 PC
-  下载目录，移除旧包。本轮未发 GitHub Release（约定：仅用户明确要求时发布）。
+  下载目录，移除旧包。用户明确要求下发布 GitHub Release v0.1.42（更新日志正文 + APK 资产，
+  正文不带版本行）。
 
 ### 2026-12-22 19:52 · `5ab33f7` feat: 启动后台静默检查更新标红点, 手动检查加 loading
 
