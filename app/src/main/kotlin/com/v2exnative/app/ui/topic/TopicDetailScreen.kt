@@ -18,6 +18,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -153,8 +155,10 @@ fun TopicDetailScreen(
     var replyTarget by remember { mutableStateOf<Reply?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
     var confirmThank by remember { mutableStateOf(false) }
-    // 长按气泡：展示这条回复的回复（楼中楼子回复）内容
+    // 长按气泡：展示被回复的那条回复（树父楼层）内容
     var childrenBubble by remember { mutableStateOf<ReplyBubble?>(null) }
+    // 行级 / View 级 / 子控件级长按可能同点重复触发：600ms 内只认第一次
+    var lastLongPressAt by remember { mutableStateOf(0L) }
     val scope = rememberCoroutineScope()
 
     // 评论面板打开时返回键先收起编辑面板（退出编辑），不直接退出帖子
@@ -420,24 +424,29 @@ fun TopicDetailScreen(
                                 reply = node.reply,
                                 depth = node.depth,
                                 onLongPress = { rep, offset ->
-                                    val rect = rowRects[rep.id]
-                                    val children =
-                                        replyNodes.filter { parentOf[it.reply.id] == rep.id }
-                                            .map { it.reply }
-                                    if (children.isEmpty()) {
-                                        Toast.makeText(context, "这条回复还没有回复", Toast.LENGTH_SHORT)
-                                            .show()
-                                    } else {
-                                        childrenBubble =
-                                            ReplyBubble(
-                                                parentNo = rep.no,
-                                                children = children,
-                                                position =
-                                                    Offset(
-                                                        (rect?.left ?: 0f) + offset.x,
-                                                        (rect?.top ?: 0f) + offset.y,
-                                                    ),
-                                            )
+                                    val now = System.currentTimeMillis()
+                                    if (now - lastLongPressAt >= 600) {
+                                        lastLongPressAt = now
+                                        val rect = rowRects[rep.id]
+                                        // 气泡展示被回复的那条回复（树父楼层）：无上级则提示
+                                        val parent =
+                                            parentOf[rep.id]?.let { pid ->
+                                                replyNodes.firstOrNull { it.reply.id == pid }?.reply
+                                            }
+                                        if (parent == null) {
+                                            Toast.makeText(context, "这条回复没有上级回复", Toast.LENGTH_SHORT)
+                                                .show()
+                                        } else {
+                                            childrenBubble =
+                                                ReplyBubble(
+                                                    target = parent,
+                                                    position =
+                                                        Offset(
+                                                            (rect?.left ?: 0f) + offset.x,
+                                                            (rect?.top ?: 0f) + offset.y,
+                                                        ),
+                                                )
+                                        }
                                     }
                                 },
                                 onThank = { viewModel.thankReply(node.reply.id) },
@@ -477,9 +486,8 @@ fun TopicDetailScreen(
                     }
 
                     childrenBubble?.let { bubble ->
-                        ReplyChildrenBubble(
-                            parentNo = bubble.parentNo,
-                            children = bubble.children,
+                        ReplyParentBubble(
+                            target = bubble.target,
                             position = bubble.position,
                             onDismiss = { childrenBubble = null },
                         )
@@ -1005,6 +1013,7 @@ private fun Color.toAndroidColor(): Int =
         (blue * 255f).toInt().coerceIn(0, 255),
     )
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ReplyItem(
     reply: Reply,
@@ -1046,7 +1055,8 @@ private fun ReplyItem(
             modifier =
                 Modifier.size(30.dp)
                     .clip(CircleShape)
-                    .clickable(onClick = onMemberClick),
+                    // 长按头像也触发气泡（单击仍进用户页）
+                    .combinedClickable(onClick = onMemberClick, onLongClick = { onLongPress(reply, Offset.Zero) }),
         )
         Column(modifier = Modifier.padding(start = 10.dp).weight(1f)) {
             Row(
@@ -1060,7 +1070,10 @@ private fun ReplyItem(
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 180.dp).clickable(onClick = onMemberClick),
+                    // 长按用户名也触发气泡（单击仍进用户页）
+                    modifier =
+                        Modifier.widthIn(max = 180.dp)
+                            .combinedClickable(onClick = onMemberClick, onLongClick = { onLongPress(reply, Offset.Zero) }),
                 )
                 if (reply.op) BadgeChip("OP")
                 if (reply.mod) BadgeChip("MOD")
@@ -1099,6 +1112,8 @@ private fun ReplyItem(
                 fontSize = 14.sp,
                 textColor = MaterialTheme.colorScheme.onSurface,
                 onInternalLinkClick = onInternalLinkClick,
+                // 正文区长按触发气泡（View 级，链接/图片行不受 LinkMovementMethod 影响）
+                onLongPress = { onLongPress(reply, Offset.Zero) },
             )
 
             Row(
@@ -1221,21 +1236,19 @@ private fun ReferenceQuote(
     }
 }
 
-/** 长按气泡状态：父楼层号、回复的回复列表、长按点（根坐标） */
+/** 长按气泡状态：被回复的那条回复 + 长按点（根坐标） */
 private data class ReplyBubble(
-    val parentNo: Int?,
-    val children: List<Reply>,
+    val target: Reply,
     val position: Offset,
 )
 
 /**
- * 长按气泡：展示这条回复的回复（楼中楼子回复）内容，锚定长按点弹出、点气泡外收起；
- * 内容为纯文本（HTML 去标签、图片标签留空、表情码保持码形态），多条间分割线。
+ * 长按气泡：展示被回复的那条回复（树父楼层）内容，锚定长按点弹出、点气泡外收起；
+ * 内容为纯文本（HTML 去标签、图片标签留空、表情码保持码形态）。
  */
 @Composable
-private fun ReplyChildrenBubble(
-    parentNo: Int?,
-    children: List<Reply>,
+private fun ReplyParentBubble(
+    target: Reply,
     position: Offset,
     onDismiss: () -> Unit,
 ) {
@@ -1269,12 +1282,7 @@ private fun ReplyChildrenBubble(
                     Text(
                         text =
                             buildString {
-                                if (parentNo != null) {
-                                    append("回复 #").append(parentNo).append(" 的回复")
-                                } else {
-                                    append("回复的回复")
-                                }
-                                append("（").append(children.size).append(" 条）")
+                                append("被回复 #").append(target.no).append(" 的内容")
                             },
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1284,23 +1292,18 @@ private fun ReplyChildrenBubble(
                             .verticalScroll(rememberScrollState())
                             .heightIn(max = 360.dp),
                     ) {
-                        children.forEachIndexed { index, child ->
-                            if (index > 0) {
-                                HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                            }
-                            Text(
-                                text = child.member.username,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                            Text(
-                                text = plainTextOf(child.parsedContent ?: child.content),
-                                fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(top = 2.dp),
-                            )
-                        }
+                        Text(
+                            text = target.member.username,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = plainTextOf(target.parsedContent ?: target.content),
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
                     }
                 }
             }
@@ -1311,5 +1314,9 @@ private fun ReplyChildrenBubble(
 /** 气泡用回复纯文本：HTML 去标签（图片标签留空、换行保留） */
 private fun plainTextOf(html: String): String =
     runCatching {
-        HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim()
+        // 无 ImageGetter 时 <img> 会落成占位符字符（气泡里显示成方块），去掉
+        HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_LEGACY)
+            .toString()
+            .replace("\uFFFC", "")
+            .trim()
     }.getOrDefault(html)
