@@ -4,6 +4,18 @@
 
 ---
 
+### 2026-12-22 22:32 · `266171c` chore: 版本号递增 0.1.57/code 58, release 包推送下载目录
+
+- versionCode 57→58、versionName 0.1.56→0.1.57；重打 `v2ex-native-v0.1.57-release.apk`
+  （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包。
+
+### 2026-12-22 22:32 · `7bfa9a0` feat: 请求详情顶栏加用浏览器打开入口
+
+- 请求详情页此前完整地址只能看文本；现顶栏右上加「用浏览器打开」图标（OpenInNew），
+  点按把完整地址交系统浏览器（复用公共 openExternal）。
+- 真机验证：冷启动进审计详情点该图标，系统浏览器接管对应地址（浏览器匿名会话被站点
+  重定向登录页、地址栏主机正确）。单测全过。
+
 ### 2026-12-22 22:29 · `eec005a` chore: 版本号递增 0.1.56/code 57, release 包推送下载目录
 
 - versionCode 56→57、versionName 0.1.55→0.1.56；重打 `v2ex-native-v0.1.56-release.apk`
