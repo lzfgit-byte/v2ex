@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -39,9 +40,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.v2exnative.app.ui.common.openExternal
 import com.v2exnative.core.data.net.AuditEntry
 import com.v2exnative.core.data.net.NetworkAudit
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -159,7 +162,7 @@ private fun ProxyChip(viaProxy: Boolean) {
     )
 }
 
-/** 审计详情：头部时间·方法·状态与完整地址，Tab 分请求体 / 响应体；返回键（或顶栏箭头）回列表 */
+/** 审计详情：头部时间·方法·状态与完整地址，Tab 分请求体 / 响应体；顶栏「用浏览器打开」交浏览器；返回键（或顶栏箭头）回列表 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AuditDetailScreen(navController: NavController) {
@@ -167,6 +170,7 @@ fun AuditDetailScreen(navController: NavController) {
     LaunchedEffect(Unit) { if (entry == null) navController.popBackStack() }
     val current = entry ?: return
     var tabIndex by remember { mutableStateOf(0) }
+    val context = LocalContext.current
 
     Scaffold(
         topBar = {
@@ -175,6 +179,11 @@ fun AuditDetailScreen(navController: NavController) {
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { openExternal(context, current.url) }) {
+                        Icon(Icons.Default.OpenInNew, contentDescription = "用浏览器打开")
                     }
                 },
             )
