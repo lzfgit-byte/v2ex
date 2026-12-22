@@ -11,6 +11,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.WindowInsetsControllerCompat
 import com.v2exnative.app.settings.SettingsRepository
 import com.v2exnative.app.settings.ThemeMode
 import com.v2exnative.app.theme.V2exNativeTheme
@@ -43,6 +44,9 @@ class MainActivity : ComponentActivity() {
                 val backgroundColor = MaterialTheme.colorScheme.background
                 LaunchedEffect(darkTheme) {
                     window.statusBarColor = backgroundColor.toArgb()
+                    // 状态栏图标颜色随主题底：亮底深图标、暗底浅图标（否则白底白字时钟日期看不见）；
+                    // minSdk 26 走 Compat（API 30 以下回退系统标志位）
+                    WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = !darkTheme
                 }
                 V2exNativeApp(settingsRepository)
             }
