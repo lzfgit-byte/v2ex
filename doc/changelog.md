@@ -7,8 +7,8 @@
 ### 2026-12-22 20:58 · `8e89eb0` chore: 版本号递增 0.1.47/code 48, release 包推送下载目录
 
 - versionCode 47→48、versionName 0.1.46→0.1.47；重打 `v2ex-native-v0.1.47-release.apk`
-  （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包。本轮未发 GitHub Release
-  （约定：仅用户明确要求时发布）。
+  （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包。用户明确要求下发布
+  GitHub Release v0.1.47（更新日志正文 + APK 资产，正文不带版本行）。
 
 ### 2026-12-22 20:58 · `e4aa3af` fix: 首页列表从悬浮胶囊下穿过, 留边透显滚动内容
 
