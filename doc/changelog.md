@@ -4,6 +4,22 @@
 
 ---
 
+### 2026-12-22 19:11 · `49de02d` chore: 版本号递增 0.1.39/code 40, release 包推送下载目录
+
+- versionCode 39→40、versionName 0.1.38→0.1.39；重打 `v2ex-native-v0.1.39-release.apk`
+  （约 12 MB），校验 versionCode=40 / versionName=0.1.39；平板覆盖安装调试真机验证；
+  推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包。本轮未发 GitHub Release
+  （约定：仅用户明确要求时发布）。
+
+### 2026-12-22 19:11 · `2c68f37` fix: 用户页回复列表展示回复内容（修正兄弟节点取向前置）
+
+- 用户主页「回复」Tab 此前只展示所属帖子标题、回复内容为空：解析取回复内容用
+  `dockArea.siblingElements().firstOrNull()`，jsoup 该集合含前置兄弟，真实页 dock_area
+  前还有分页表格等节点，取到前置兄弟导致 `.reply_content` 落空；改为按父元素子节点
+  顺序从 dock_area 位置向后找首个含 `.reply_content` 的兄弟。
+- 补回归测试（dock_area 带前置兄弟的真实页结构断言内容解析），单元测试全绿。
+- 真机验证：用户页回复 Tab 每条展示帖子标题 + 回复内容（表情渲染为图）+ 节点/时间。
+
 ### 2026-12-22 18:57 · `dc2007a` chore: 版本号递增 0.1.38/code 39, release 包推送下载目录
 
 - versionCode 38→39、versionName 0.1.37→0.1.38；重打 `v2ex-native-v0.1.38-release.apk`
