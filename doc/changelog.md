@@ -4,6 +4,19 @@
 
 ---
 
+### 2026-12-22 22:29 · `eec005a` chore: 版本号递增 0.1.56/code 57, release 包推送下载目录
+
+- versionCode 56→57、versionName 0.1.55→0.1.56；重打 `v2ex-native-v0.1.56-release.apk`
+  （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包。
+
+### 2026-12-22 22:29 · `7d59c18` fix: 样式表与全量节点表等稳定接口加进程级缓存, 应用退出前不重复请求
+
+- 现象：网络审计里 css 多次重复——同一 bundle 在 v2ex.com 与 edge 两个主机各拉一次，
+  另加 www 一份；V2exClient 加进程级静态缓存（键按路径+查询、忽略主机），样式表与
+  /api/nodes/all.json 未命中拉取一次、命中不发请求不入审计，缓存应用退出前一直有效。
+- 真机验证：冷启动审计中 css 仅两个不同 bundle 各一条（同 bundle 跨主机重复消失），
+  记事本接口仍仅恢复阶段一次；单测全过。
+
 ### 2026-12-22 22:19 · `5d347b7` chore: 版本号递增 0.1.55/code 56, release 包推送下载目录
 
 - versionCode 55→56、versionName 0.1.54→0.1.55；重打 `v2ex-native-v0.1.55-release.apk`
