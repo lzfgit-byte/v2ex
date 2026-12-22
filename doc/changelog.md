@@ -4,6 +4,21 @@
 
 ---
 
+### 2026-12-22 21:20 · `edcc5f5` chore: 版本号递增 0.1.48/code 49, release 包推送下载目录
+
+- versionCode 48→49、versionName 0.1.47→0.1.48；重打 `v2ex-native-v0.1.48-release.apk`
+  （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包。本轮未发 GitHub Release
+  （约定：仅用户明确要求时发布）。
+
+### 2026-12-22 21:20 · `8fffe99` feat: 启动自动签到: 今日未签到则补签到并提示领取数额
+
+- 新增 `AutoCheckin.runOnLaunch`：MainActivity 会话恢复完成后探测今日签到状态，未签到直接
+  补签到一次，成功领取提示「自动签到成功，已领取 N 铜币」（文案对齐参考 V2Fun 自动签到）；
+  未登录 / 已签到 / 失败静默不打扰。
+- 当日结果随 CheckinStore 缓存，同进程重复调用（配置变更重建 Activity）不重复签到；与手动
+  签到按钮共用探测与缓存链路。
+- 真机验证：0.1.48 冷启动 logcat 干净；今日已签到走静默跳过，我的页按钮「已签到」禁用。
+
 ### 2026-12-22 20:58 · `8e89eb0` chore: 版本号递增 0.1.47/code 48, release 包推送下载目录
 
 - versionCode 47→48、versionName 0.1.46→0.1.47；重打 `v2ex-native-v0.1.47-release.apk`
