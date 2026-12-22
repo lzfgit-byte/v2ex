@@ -12,7 +12,7 @@ class NodeRepository(private val client: V2exClient) {
 
     /** 全量节点列表：/api/nodes/all.json（节点选择器用） */
     suspend fun all(): List<NodeOption> {
-        val text = client.getExternalText(client.resolveUrl("/api/nodes/all.json"))
+        val text = client.getStaticText(client.resolveUrl("/api/nodes/all.json"))
         val array = JSONArray(text)
         return (0 until array.length()).mapNotNull { index ->
             val obj = array.optJSONObject(index) ?: return@mapNotNull null

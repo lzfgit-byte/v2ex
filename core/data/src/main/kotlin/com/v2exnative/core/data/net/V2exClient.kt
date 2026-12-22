@@ -27,6 +27,7 @@ import java.net.Proxy
 import java.net.ProxySelector
 import java.net.SocketAddress
 import java.net.URI
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
@@ -154,6 +155,34 @@ class V2exClient(
     /** 当前站点根地址：自定义域名 > 登录会话主机 > 默认站点 */
     val baseUrl: String
         get() = domainStore.domain.value ?: _sessionOrigin.value ?: DEFAULT_BASE_URL
+
+    /** 进程级静态缓存：平时不会改变的接口（样式表、全量节点表等）首次拉取后缓存文本，
+     *  应用退出前一直有效；缓存命中不发请求（审计里也不再出现重复条目） */
+    private val staticCache = ConcurrentHashMap<String, String>()
+
+    /** 缓存键：去掉主机只留路径与查询——同一路径在不同边缘主机内容一致，避免按主机重复拉取 */
+    private fun staticCacheKey(url: String): String =
+        runCatching {
+                val uri = URI(url)
+                uri.path + uri.rawQuery?.let { "?$it" }.orEmpty()
+            }
+            .getOrDefault(url)
+
+    /** 读静态资源文本：缓存命中直接返回，未命中走网络并写入缓存（阻塞式，与 getExternalText 同风格） */
+    fun getStaticText(url: String): String =
+        staticCache[staticCacheKey(url)]
+            ?: run {
+                val request =
+                    Request.Builder().url(url).header("User-Agent", USER_AGENT).get().build()
+                val text =
+                    okHttp.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) {
+                            throw V2exHttpException(response.code, response.message)
+                        }
+                        response.body?.string() ?: throw V2exBizError("空响应")
+                    }
+                text.also { staticCache[staticCacheKey(url)] = it }
+            }
 
     /** 代理选择器：连接时实时读取代理设置，公开给正文图片加载器复用 */
     val proxySelector: ProxySelector = SettingsProxySelector(proxyStore)
@@ -437,13 +466,7 @@ class V2exClient(
         if (href.isNullOrEmpty() || href == activityCssHref) return
         activityCssHref = href
         val cssText =
-            runCatching {
-                val url = URI(document.baseUri()).resolve(href).toString()
-                okHttp
-                    .newCall(Request.Builder().url(url).header("User-Agent", USER_AGENT).get().build())
-                    .execute()
-                    .use { response -> if (!response.isSuccessful) "" else response.body?.string().orEmpty() }
-            }
+            runCatching { getStaticText(URI(document.baseUri()).resolve(href).toString()) }
                 .getOrDefault("")
         store.updateTierColors(MemberParser.extractActivityTierColors(cssText))
     }
