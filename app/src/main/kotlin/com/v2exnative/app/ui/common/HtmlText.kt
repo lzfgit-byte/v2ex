@@ -447,14 +447,15 @@ fun handleInternalLink(href: String, navController: NavController, context: Cont
     }
 }
 
-/** 同名站点的绝对地址（默认 www / 登录边缘 / 自定义域名）取站内路径；其余返回 null 交浏览器 */
+/** 站点域名变体（www/edge/hk 等任意 *.v2ex.com 子域）与自定义域名的绝对地址取站内路径；其余返回 null 交浏览器 */
 fun sitePathOf(url: String): String? =
     runCatching {
         val uri = java.net.URI(url)
         if (uri.scheme != "http" && uri.scheme != "https") return@runCatching null
-        val siteHosts =
-            setOf("www.v2ex.com", "edge.v2ex.com", java.net.URI(V2ex.client.baseUrl).host)
-        if (uri.host !in siteHosts) return@runCatching null
+        val host = uri.host.orEmpty().lowercase()
+        val configured = java.net.URI(V2ex.client.baseUrl).host.orEmpty().lowercase()
+        val isSite = host == "v2ex.com" || host.endsWith(".v2ex.com") || host == configured
+        if (!isSite) return@runCatching null
         val path = uri.path.orEmpty()
         if (path.length <= 1) return@runCatching null // 站点首页等无对应屏的地址仍交浏览器
         path
