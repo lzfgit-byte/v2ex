@@ -98,6 +98,7 @@ fun NavController.switchTab(route: String) {
 /**
  * 底部悬浮标签栏（对齐参考样式）：纯白全圆胶囊 + 投影悬浮于内容之上，仅图标、无文字、
  * 均布两半宽；切换时选中图标 spring 弹回原大、取 primary 色（替代 Material3 平直全宽样式）。
+ * 胶囊底边贴窗口底（无底部留边）：避免栏下留空槽、观感像空方框占位。
  */
 @Composable
 private fun FloatingTabBar(
@@ -110,7 +111,7 @@ private fun FloatingTabBar(
     Box(
         Modifier.fillMaxWidth()
             .padding(horizontal = 20.dp)
-            .padding(top = 2.dp, bottom = 10.dp)
+            .padding(top = 2.dp)
             .shadow(8.dp, capsuleShape)
             .clip(capsuleShape)
             .background(MaterialTheme.colorScheme.surface)
