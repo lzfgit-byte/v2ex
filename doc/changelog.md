@@ -7,7 +7,8 @@
 ### 2026-12-23 19:22 · `afcde45` chore: 版本号递增 0.1.60/code 61, release 包推送下载目录
 
 - versionCode 60→61、versionName 0.1.59→0.1.60；重打 `v2ex-native-v0.1.60-release.apk`
-  （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包。
+  （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包；应用户要求发布
+  GitHub Release `v0.1.60`（上传 APK）。
 
 ### 2026-12-23 19:22 · `fcf3658` fix: 板块编辑拖拽排序动画流畅: 拖中本地序不逐次写回, 位置弹簧滑动跟手
 
