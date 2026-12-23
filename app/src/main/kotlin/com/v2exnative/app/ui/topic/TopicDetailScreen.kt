@@ -144,6 +144,9 @@ fun TopicDetailScreen(
     val context = LocalContext.current
     val listState = rememberLazyListState()
     var composing by remember { mutableStateOf(false) }
+    // 评论输入框实例跨面板开合保留：未发送的输入文字（含表情图标/光标位置）不丢；
+    // 发送成功清空；随帖子退出销毁
+    val composerEdit = remember { EditText(context) }
     // 评论面板的附言模式：发送走 /append（新附言进附言区，不占楼层）
     var appendMode by remember { mutableStateOf(false) }
     // 回复目标楼层：null=普通回复；非 null=回复该楼（输入框预填 @提及引用）
@@ -500,6 +503,7 @@ fun TopicDetailScreen(
 
                     if (composing) {
                         ReplyComposerOverlay(
+                            editText = composerEdit,
                             replying = state.replying,
                             append = appendMode,
                             // 回复该楼：输入框预填 @用户 #楼层 引用（站点解析成楼中楼）
@@ -523,12 +527,16 @@ fun TopicDetailScreen(
                                         if (success) {
                                             composing = false
                                             appendMode = false
+                                            composerEdit.setText("")
                                         }
                                     }
                                 } else {
                                     // 回复该楼：携带父楼层 id，站点据此成楼
                                     viewModel.reply(content, replyTarget?.id) { success ->
-                                        if (success) composing = false
+                                        if (success) {
+                                            composing = false
+                                            composerEdit.setText("")
+                                        }
                                     }
                                 }
                             },
@@ -795,9 +803,11 @@ private fun CountBadge(count: Int, content: @Composable () -> Unit) {
     }
 }
 
-/** 评论输入面板：遮罩 + 贴底圆角面板（富编辑：经典表情内联图标） */
+/** 评论输入面板：遮罩 + 贴底圆角面板（富编辑：经典表情内联图标）；
+ * 输入框实例由外部传入并跨面板开合保留（未发送文字不丢） */
 @Composable
 private fun ReplyComposerOverlay(
+    editText: EditText,
     replying: Boolean,
     onDismiss: () -> Unit,
     onSend: (String) -> Unit,
@@ -813,32 +823,41 @@ private fun ReplyComposerOverlay(
     val scope = rememberCoroutineScope()
     val fgColor = MaterialTheme.colorScheme.onSurface
 
-    // 富编辑视图：经典表情码在输入框内联显示为图标（ImageSpan）；占位符字符对应
-    // ImageSpan source，纯文本保持码形态供发送/Base64 使用
-    val editText =
-        remember(context) {
-            EditText(context).apply {
-                setBackgroundColor(0)
-                setPadding(0, 0, 0, 0)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, COMPOSER_FONT_SP)
-                setTextColor(fgColor.toAndroidColor())
-                hint = if (append) "添加附言" else "发送你的评论"
-                gravity = Gravity.TOP or Gravity.START
-                maxLines = 6
-                setHorizontallyScrolling(false)
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-                setOnFocusChangeListener { _, hasFocus -> focused = hasFocus }
-                addTextChangedListener(
-                    object : TextWatcher {
-                        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-                        override fun afterTextChanged(s: Editable?) {
-                            canSend = plainOf(s).isNotBlank()
-                        }
-                    }
-                )
+    // 样式配置：实例跨开合复用只配置一次（富编辑视图：经典表情码在输入框内联显示为图标，
+    // 占位符字符对应 ImageSpan source，纯文本保持码形态供发送/Base64 使用）
+    remember(editText) {
+        editText.apply {
+            setBackgroundColor(0)
+            setPadding(0, 0, 0, 0)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, COMPOSER_FONT_SP)
+            setTextColor(fgColor.toAndroidColor())
+            gravity = Gravity.TOP or Gravity.START
+            maxLines = 6
+            setHorizontallyScrolling(false)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+    }
+    // 提示随模式（评论/附言）变化：实例复用时同步更新
+    LaunchedEffect(editText, append) {
+        editText.hint = if (append) "添加附言" else "发送你的评论"
+    }
+    // 文本/焦点监听随面板进入/离开组合增删；重开面板按当前内容初始化可发送态
+    DisposableEffect(editText) {
+        val watcher = object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                canSend = plainOf(s).isNotBlank()
             }
         }
+        editText.addTextChangedListener(watcher)
+        editText.setOnFocusChangeListener { _, hasFocus -> focused = hasFocus }
+        canSend = plainOf(editText.editableText).isNotBlank()
+        onDispose {
+            editText.removeTextChangedListener(watcher)
+            editText.setOnFocusChangeListener(null)
+        }
+    }
 
     fun caretAt(): Int =
         if (editText.selectionEnd >= 0) editText.selectionEnd else editText.length()
@@ -871,8 +890,15 @@ private fun ReplyComposerOverlay(
         editText.setSelection(at + 1)
     }
 
-    // 预填引用（@用户 #楼层）：前缀变化重置输入态
-    LaunchedEffect(prefixText) { editText.setText(prefixText) }
+    // 预填引用（@用户 #楼层）：框内未带该引用才前置（已带不重复）；
+    // 普通回复（空前缀）保持原内容——未发送文字跨开合保留
+    LaunchedEffect(prefixText) {
+        val current = editText.text.toString()
+        if (prefixText.isNotEmpty() && !current.startsWith(prefixText)) {
+            editText.setText(prefixText + current)
+            editText.setSelection(editText.length())
+        }
+    }
     // 自动聚焦弹键盘（对齐原 OutlinedTextField 行为）
     LaunchedEffect(Unit) {
         editText.requestFocus()
