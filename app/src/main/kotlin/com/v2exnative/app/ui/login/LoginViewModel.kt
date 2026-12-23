@@ -95,6 +95,7 @@ class LoginViewModel : ViewModel() {
                     _uiState.update { it.copy(submitting = false, success = true) }
                     // 登录成功即拉取用户标签（Cookie 已写入，无需等页面解析登录态）
                     viewModelScope.launch { runCatching { V2ex.tagRepository.refresh() } }
+                    viewModelScope.launch { runCatching { V2ex.homeTabsStore.refreshFromNotes() } }
                 }
             } catch (error: Exception) {
                 _uiState.update {
@@ -119,6 +120,7 @@ class LoginViewModel : ViewModel() {
                 _uiState.update { it.copy(submitting = false, success = true) }
                 // 2FA 登录成功同样拉取用户标签
                 viewModelScope.launch { runCatching { V2ex.tagRepository.refresh() } }
+                viewModelScope.launch { runCatching { V2ex.homeTabsStore.refreshFromNotes() } }
             } catch (error: Exception) {
                 _uiState.update {
                     it.copy(submitting = false, error = ErrorText.describe(error, "登录失败"))

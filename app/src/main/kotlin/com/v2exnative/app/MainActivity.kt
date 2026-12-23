@@ -43,6 +43,8 @@ class MainActivity : ComponentActivity() {
             // 登录态恢复同样拉取用户标签（标签仅登录/恢复时拉取、增删写回成功后再同步）
             if (V2ex.client.profileStore.profile.value != null) {
                 runCatching { V2ex.tagRepository.refresh() }
+                // 登录态恢复同样拉取首页板块配置（板块经记事本条目多设备同步）
+                runCatching { V2ex.homeTabsStore.refreshFromNotes() }
             }
             AutoCheckin.runOnLaunch(this@MainActivity)
         }

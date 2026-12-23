@@ -543,6 +543,54 @@ class ParserTest {
     }
 
     @Test
+    fun `parse home tabs note content with prefix and json`() {
+        // 同步格式：正文 = "--首页板块--" + 板块 JSON 数组（含 TAB/NODE 类型）
+        val content =
+            "--首页板块--[{\"title\":\"技术\",\"key\":\"tech\",\"type\":\"TAB\"},{\"title\":\"创意\",\"key\":\"create\",\"type\":\"NODE\"}]"
+        val tabs = com.v2exnative.core.data.parse.HomeTabsNoteFormat.parseNoteContent(content)
+
+        assertEquals(2, tabs?.size)
+        assertEquals("技术", tabs?.get(0)?.title)
+        assertEquals("tech", tabs?.get(0)?.key)
+        assertEquals(com.v2exnative.core.model.HomeTabType.TAB, tabs?.get(0)?.type)
+        assertEquals(com.v2exnative.core.model.HomeTabType.NODE, tabs?.get(1)?.type)
+    }
+
+    @Test
+    fun `home tabs parse tolerates missing prefix and malformed json`() {
+        assertNull(com.v2exnative.core.data.parse.HomeTabsNoteFormat.parseNoteContent("--config--[]"))
+        assertNull(com.v2exnative.core.data.parse.HomeTabsNoteFormat.parseNoteContent("--首页板块--not json"))
+        // 空数组为合法配置（全删空）：空列表而非 null
+        assertEquals(emptyList<com.v2exnative.core.model.HomeTabConfig>(), com.v2exnative.core.data.parse.HomeTabsNoteFormat.parseNoteContent("--首页板块--[]"))
+        // key 空的对象丢弃
+        assertEquals(
+            emptyList<com.v2exnative.core.model.HomeTabConfig>(),
+            com.v2exnative.core.data.parse.HomeTabsNoteFormat.parseNoteContent("--首页板块--[{\"title\":\"x\",\"key\":\"\",\"type\":\"TAB\"}]"),
+        )
+    }
+
+    @Test
+    fun `serialize home tabs round trips`() {
+        val tabs =
+            listOf(
+                com.v2exnative.core.model.HomeTabConfig(
+                    title = "技术",
+                    key = "tech",
+                    type = com.v2exnative.core.model.HomeTabType.TAB,
+                ),
+                com.v2exnative.core.model.HomeTabConfig(
+                    title = "酷工作",
+                    key = "jobs",
+                    type = com.v2exnative.core.model.HomeTabType.NODE,
+                ),
+            )
+        val content = com.v2exnative.core.data.parse.HomeTabsNoteFormat.serialize(tabs)
+
+        assertTrue(content.startsWith("--首页板块--"))
+        assertEquals(tabs, com.v2exnative.core.data.parse.HomeTabsNoteFormat.parseNoteContent(content))
+    }
+
+    @Test
     fun `markdown converter blocks and inline`() {
         val md =
             """

@@ -1,5 +1,6 @@
 package com.v2exnative.app.ui.hometabs
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -25,12 +26,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +46,7 @@ import com.v2exnative.core.data.V2ex
 import com.v2exnative.core.model.DefaultHomeTabs
 import com.v2exnative.core.model.HomeTabConfig
 import com.v2exnative.core.model.HomeTabType
+import kotlinx.coroutines.launch
 
 /** 首页板块编辑页：我的板块（点击切换/编辑删除排序）+ 更多板块（点击添加） */
 @Composable
@@ -51,6 +55,17 @@ fun SortTabsScreen(navController: NavController) {
     val tabs by store.tabs.collectAsState()
     var editMode by remember { mutableStateOf(false) }
     var showNodePicker by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    // 板块写回：失败提示（回滚已在 store 内完成）
+    fun saveTabs(list: List<HomeTabConfig>) {
+        scope.launch {
+            if (!store.saveTabs(list)) {
+                Toast.makeText(context, "板块保存失败！", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).padding(horizontal = 16.dp)
@@ -107,7 +122,14 @@ fun SortTabsScreen(navController: NavController) {
                     text = "重置",
                     fontSize = 15.sp,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.clickable { store.reset() },
+                    modifier =
+                        Modifier.clickable {
+                            scope.launch {
+                                if (!store.reset()) {
+                                    Toast.makeText(context, "板块保存失败！", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
                 )
             }
             Spacer(Modifier.width(12.dp))
@@ -128,8 +150,8 @@ fun SortTabsScreen(navController: NavController) {
                 store.setSelectedKey(tab.key)
                 navController.popBackStack()
             },
-            onRemove = { tab -> store.saveTabs(tabs.filterNot { it.key == tab.key }) },
-            onReorder = { list -> store.saveTabs(list) },
+            onRemove = { tab -> saveTabs(tabs.filterNot { it.key == tab.key }) },
+            onReorder = { list -> saveTabs(list) },
         )
 
         Spacer(Modifier.height(16.dp))
@@ -175,7 +197,7 @@ fun SortTabsScreen(navController: NavController) {
             BoardGrid(
                 tabs = unselected,
                 editMode = false,
-                onSelect = { tab -> store.saveTabs(tabs + tab) },
+                onSelect = { tab -> saveTabs(tabs + tab) },
                 onRemove = {},
                 onReorder = {},
             )
@@ -185,7 +207,7 @@ fun SortTabsScreen(navController: NavController) {
     if (showNodePicker) {
         NodePickerOverlay(
             onSelect = { node ->
-                store.saveTabs(tabs + HomeTabConfig(title = node.title, key = node.name, type = HomeTabType.NODE))
+                saveTabs(tabs + HomeTabConfig(title = node.title, key = node.name, type = HomeTabType.NODE))
                 showNodePicker = false
             },
             onDismiss = { showNodePicker = false },

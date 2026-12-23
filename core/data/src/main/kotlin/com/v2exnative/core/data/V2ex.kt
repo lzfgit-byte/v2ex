@@ -72,9 +72,8 @@ object V2ex {
             val appContext = context.applicationContext
             proxyStore = ProxyStore(appContext)
             domainStore = DomainStore(appContext)
-            blockStore = BlockStore(appContext)
-            homeTabsStore = HomeTabsStore(appContext)
-            recentTopicsStore = RecentTopicsStore(appContext)
+        blockStore = BlockStore(appContext)
+        recentTopicsStore = RecentTopicsStore(appContext)
             navNodesStore = NavNodesStore(appContext)
             imgurUploadStore = ImgurUploadStore(appContext)
             draftStore = DraftStore(appContext)
@@ -87,9 +86,11 @@ object V2ex {
                     recentTopicsStore,
                     navNodesStore,
                     imgurUploadStore,
-                    checkinStore,
-                )
-            authRepository = AuthRepository(client, checkinStore)
+            checkinStore,
+        )
+        // 板块存储依赖客户端做记事本同步（构造序在 client 之后）
+        homeTabsStore = HomeTabsStore(appContext, client)
+        authRepository = AuthRepository(client, checkinStore)
             searchRepository = SearchRepository(client)
             nodeRepository = NodeRepository(client)
             topicRepository = TopicRepository(client, nodeRepository)
