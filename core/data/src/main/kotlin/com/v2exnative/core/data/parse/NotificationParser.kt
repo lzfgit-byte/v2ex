@@ -35,15 +35,12 @@ object NotificationParser {
             val topic = topicLink?.let { TopicParser.parseTopicByATag(it) }
             val prevActionText = textAfterLink(links.getOrNull(0))
             val nextActionText = textAfterLink(links.getOrNull(1))
-            // 站点各类型通知的主题链接都带 #reply 锚点；仅回复类（「里回复了你」）
-            // 取锚点进帖定位，收藏/感谢/提及进帖顶
+            // 站点各类型通知的主题链接都带 #reply 锚点（楼层号）：锚点 >0 时进帖定位到
+            // 该楼（回复/提及/感谢类指向对应楼层）；收藏类为 #reply0（主题本身）不定位进帖顶
             val replyId =
-                if (nextActionText?.contains("回复了你") == true) {
-                    topicLink?.attr("href")
-                        ?.let { Regex("#reply(\\d+)").find(it)?.groupValues?.get(1)?.toLongOrNull() }
-                } else {
-                    null
-                }
+                topicLink?.attr("href")
+                    ?.let { Regex("#reply(\\d+)").find(it)?.groupValues?.get(1)?.toLongOrNull() }
+                    ?.takeIf { it > 0 }
 
             Notice(
                 id = id,

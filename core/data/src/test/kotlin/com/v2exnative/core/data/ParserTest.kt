@@ -201,12 +201,35 @@ class ParserTest {
                   </tr>
                 </table>
               </div>
+              <div class="cell" id="n_9003">
+                <table>
+                  <tr>
+                    <td><a href="/member/cara"><img src="https://cdn.example.com/c.png" alt="cara"/></a></td>
+                    <td>
+                      <span class="gray"><a href="/member/cara">cara</a> 在回复 <a href="/t/1003#reply30">Mention Topic</a> 时提到了你</span>
+                      <div class="payload"><p>@you 看这个</p></div>
+                      <span class="snow">1 小时前</span>
+                    </td>
+                  </tr>
+                </table>
+              </div>
+              <div class="cell" id="n_9004">
+                <table>
+                  <tr>
+                    <td><a href="/member/dan"><img src="https://cdn.example.com/d.png" alt="dan"/></a></td>
+                    <td>
+                      <span class="gray"><a href="/member/dan">dan</a> 收藏了你发布的主题 › <a href="/t/1004#reply0">Fav Topic</a></span>
+                      <span class="snow">4 小时前</span>
+                    </td>
+                  </tr>
+                </table>
+              </div>
             </div>
             """.trimIndent()
 
         val notices = com.v2exnative.core.data.parse.NotificationParser.parseNotifications(Jsoup.parse(html))
 
-        assertEquals(2, notices.size)
+        assertEquals(4, notices.size)
         val notice = notices[0]
         assertEquals(9001L, notice.id)
         assertEquals("alice", notice.member.username)
@@ -220,9 +243,18 @@ class ParserTest {
         assertEquals("555", notice.once)
         assertTrue(notice.contentHtml!!.contains("Nice post"))
         val thankNotice = notices[1]
-        // 感谢类通知同样带 #reply 锚点但不定位：进帖顶
+        // 感谢类通知锚点指向被感谢的回复：同样进帖定位
         assertEquals(1002L, thankNotice.topicId)
-        assertEquals(null, thankNotice.replyId)
+        assertEquals(9L, thankNotice.replyId)
+        // 提及类通知（现行站点文案「在回复 X 时提到了你」）锚点指向提及所在回复：进帖定位
+        val mentionNotice = notices[2]
+        assertEquals(1003L, mentionNotice.topicId)
+        assertEquals(30L, mentionNotice.replyId)
+        assertEquals("时提到了你", mentionNotice.nextActionText)
+        // 收藏类通知锚点为 #reply0（主题本身）：不定位，进帖顶
+        val favNotice = notices[3]
+        assertEquals(1004L, favNotice.topicId)
+        assertEquals(null, favNotice.replyId)
     }
 
     @Test
