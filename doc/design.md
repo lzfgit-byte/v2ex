@@ -55,6 +55,7 @@ V2EX HTML → Jsoup.parse(body, 最终URL) → handleHtml → Parser → model
 - 每类页面一个解析器对象（`core/data/parse`），输出 model；UI 不感知 HTML。
 - **baseUri 纪律**：文档解析必须带响应的最终 URL（跟随重定向后），否则 `abs:` 属性（验证码、图片）与登录态刷新会绑定到错误主机。POST 统一走 `executePost` 返回（响应体, 最终 URL）。
 - 写操作依赖的 `once` 令牌在解析时一并提取（Profile.once 等），POST 时回传；无表单体但带查询参数的写操作走 `postWithQuery`。
+- **线程纪律**：网络请求一律 suspend 函数，`V2exClient` 内部统一 `withContext(Dispatchers.IO)` 调度（含静态缓存拉取 `getStaticText` 与 `handleHtml`/`parseDocument` 链）；主线程阻塞网络会被平台拦截抛无消息的 `NetworkOnMainThreadException`（0.1.57 节点导航加载失败根因）。`MainActivity` 启用 StrictMode 主线程网络检测（penaltyLog 只记日志不崩溃）兜底。
 
 ### 4.2 会话与 Cookie
 
@@ -87,7 +88,7 @@ V2EX HTML → Jsoup.parse(body, 最终URL) → handleHtml → Parser → model
 - 单 Activity + Navigation Compose；底部导航仅「首页 / 我的」；搜索在首页标题栏；
   底栏「我的」图标与「未读提醒」入口的未读红点由 profileStore.myNotification 实时驱动
   （每个 HTML 响应右侧栏解析刷新）。
-- 每屏一个 ViewModel + UiState data class + StateFlow；错误以文案上屏（服务器 problem 原文优先）。
+- 每屏一个 ViewModel + UiState data class + StateFlow；错误以文案上屏（服务器 problem 原文优先），统一经 `ErrorText.describe`：异常无消息时附加异常类名并记堆栈到 logcat，保证失败可解释。
 - 深链：`v2exnative://topic/{id}`、`member/{name}`、`node/{name}`、`search?q={词}`（兼容 `/t/`、`/go/` 路径形式）。
 - 主题：跟随系统/浅色/深色（SettingsRepository 持久化）。
 

@@ -24,6 +24,11 @@
 - 会话主机持久化前校验为合法 http(s) origin；非法历史值启动时清除。
 - SharedPreferences 按关注点分文件，不混存。
 - 解析器改动后跑 `:core:data:testDebugUnitTest`；`tmp/` 真实样本（gitignore）存在时额外验证。
+- **网络请求一律 suspend 函数**（`V2exClient` 内部统一 `withContext(Dispatchers.IO)` 调度）；
+  不得新增可从主线程调用的阻塞式网络接口——suspend 由编译器保证不在非挂起上下文误用；
+  `MainActivity` 的 StrictMode 主线程网络检测（penaltyLog）为运行时兜底。
+- **错误文案必须可解释**：统一 `ErrorText.describe`——异常带消息直接用，无消息附加异常类名
+  并记堆栈到 logcat（tag V2exNative）；不得只展示笼统的「加载失败」。
 
 ## 真机与调试
 
@@ -46,6 +51,8 @@
 - 验证码与 2FA 验证码在手机上手动输入（adb 输入丢大小写）；避免盲目重试验证码提交（V2EX 按 IP 限速登录）。
 - 测试发帖只向 sandbox 节点（https://www.v2ex.com/go/sandbox）发送主题，不发到其他节点。
 - 测试评论只向 sandbox 节点下的主题回复评论，不回复其他节点的主题。
+- 改动涉及网络/请求路径后，真机必须实际打开受影响功能页验证；只看日志或审计不够
+  （0.1.57 节点导航加载失败即因验证未打开该页而漏过）。
 
 ## 功能范围
 

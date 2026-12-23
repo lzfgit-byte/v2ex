@@ -4,6 +4,35 @@
 
 ---
 
+### 2026-12-23 11:51 · `4cc1c34` chore: 版本号递增 0.1.58/code 59, release 包推送下载目录
+
+- versionCode 58→59、versionName 0.1.57→0.1.58；重打 `v2ex-native-v0.1.58-release.apk`
+  （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包。
+
+### 2026-12-23 11:51 · `7fbb780` fix: 未读提醒提及与感谢类通知进帖定位到对应楼层
+
+- 现象：点未读提醒第一条（提及类）进帖不定位到相关楼层。根源：解析器只对动作文案含
+  「回复了你」的通知提取 `#reply` 锚点；站点提及类文案为「在回复 X 时提到了你」（链接锚点
+  指向提及所在楼层）、感谢类同样带楼层锚点，均被忽略而进帖顶。
+- 修复：统一从主题链接提取锚点，锚点值 >0 即进帖定位（回复/提及/感谢类），`#reply0`
+  （收藏类、主题本身）不定位进帖顶；单测补提及/感谢/收藏用例，全过。
+- 真机验证：点第一条提及类提醒进帖自动定位到对应楼层（#30）并闪烁提示。
+
+### 2026-12-23 11:51 · `dc59897` fix: 节点导航主线程阻塞网络致加载失败, 静态接口改 suspend+IO 并统一错误说明附原因
+
+- 现象：打开节点导航必现「加载失败」。根源：上一提交（`7d59c18`）把全量节点表从 suspend
+  的 `getExternalText`（内部 IO 调度）换成阻塞式 `getStaticText`，ViewModel 在主线程直接
+  调用——Android 拦截主线程网络操作抛无消息的 `NetworkOnMainThreadException`，界面只剩
+  笼统「加载失败」（网络审计佐证：该请求失败且无错误消息；同接口 curl 正常 200）。
+- 修复：`getStaticText` 改 suspend + `withContext(Dispatchers.IO)`，`handleHtml` /
+  `handleResponse` / `parseDocument` 与活跃度档位色刷新一并 suspend 化（编译器保证网络
+  调用都在挂起上下文）；`NodeRepository.all()` 拉取与解析统一 IO 线程；样式表 href 守卫
+  改为拉取成功后才记录（失败下次再试，修复主线程失败后内置兜底色不再更新的问题）。
+- 防再发：错误文案统一 `ErrorText.describe`——异常无消息时附加异常类名并记堆栈到
+  logcat；`MainActivity` 启用 StrictMode 主线程网络检测（penaltyLog 只记不崩）；
+  rules.md 增加线程纪律、错误可解释与真机验证规则。
+- 真机验证：节点导航节点网格正常加载；单测 39 项全过。
+
 ### 2026-12-22 22:32 · `266171c` chore: 版本号递增 0.1.57/code 58, release 包推送下载目录
 
 - versionCode 57→58、versionName 0.1.56→0.1.57；重打 `v2ex-native-v0.1.57-release.apk`
