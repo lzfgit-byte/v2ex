@@ -24,11 +24,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.v2exnative.app.R
 import com.v2exnative.core.model.Topic
 import com.v2exnative.core.model.Xna
 
@@ -85,6 +87,8 @@ fun TopicItem(
             AsyncImage(
                 model = topic.member?.avatar,
                 contentDescription = topic.member?.username,
+                placeholder = painterResource(R.drawable.ic_avatar_placeholder),
+                error = painterResource(R.drawable.ic_avatar_placeholder),
                 modifier =
                     Modifier.size(24.dp)
                         .clip(CircleShape)
@@ -170,6 +174,8 @@ fun XnaItem(
         AsyncImage(
             model = xna.member?.avatar,
             contentDescription = xna.member?.username,
+            placeholder = painterResource(R.drawable.ic_avatar_placeholder),
+            error = painterResource(R.drawable.ic_avatar_placeholder),
             modifier =
                 Modifier.size(24.dp)
                     .clip(CircleShape)

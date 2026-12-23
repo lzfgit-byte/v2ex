@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 默认头像占位图：灰底圆 + 人形剪影（头像加载中/加载失败显示） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="@color/avatar_placeholder_background"
+        android:pathData="M24,0a24,24 0 1,0 0,48a24,24 0 1,0 0,-48z" />
+    <path
+        android:fillColor="@color/avatar_placeholder_foreground"
+        android:pathData="M24,10a7.5,7.5 0 1,0 0,15a7.5,7.5 0 1,0 0,-15z" />
+    <path
+        android:fillColor="@color/avatar_placeholder_foreground"
+        android:pathData="M24,27.5c-6.9,0 -12.6,4.3 -14,10.2c3.6,3.9 8.7,6.3 14,6.3c5.3,0 10.4,-2.4 14,-6.3c-1.4,-5.9 -7.1,-10.2 -14,-10.2z" />
+</vector>

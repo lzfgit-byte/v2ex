@@ -90,6 +90,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
@@ -101,6 +102,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
+import com.v2exnative.app.R
 import com.v2exnative.app.theme.LocalV2exColors
 import com.v2exnative.app.ui.common.ErrorState
 import com.v2exnative.app.ui.common.EMOTICON_INLINE_SCALE
@@ -569,6 +571,8 @@ private fun TopicHeader(
         AsyncImage(
             model = topic.member?.avatar,
             contentDescription = topic.member?.username,
+            placeholder = painterResource(R.drawable.ic_avatar_placeholder),
+            error = painterResource(R.drawable.ic_avatar_placeholder),
             modifier =
                 Modifier.size(48.dp)
                     .clip(CircleShape)
@@ -774,6 +778,8 @@ private fun TopicActionBar(
             AsyncImage(
                 model = topic.member?.avatar,
                 contentDescription = topic.member?.username,
+                placeholder = painterResource(R.drawable.ic_avatar_placeholder),
+                error = painterResource(R.drawable.ic_avatar_placeholder),
                 modifier =
                     Modifier.size(28.dp)
                         .clip(CircleShape)
@@ -1095,6 +1101,8 @@ private fun ReplyItem(
         AsyncImage(
             model = reply.member.avatar,
             contentDescription = reply.member.username,
+            placeholder = painterResource(R.drawable.ic_avatar_placeholder),
+            error = painterResource(R.drawable.ic_avatar_placeholder),
             modifier =
                 Modifier.size(30.dp)
                     .clip(CircleShape)

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 默认头像占位图配色：暗色（深灰底圆 + 中灰人形剪影） -->
+    <color name="avatar_placeholder_background">#FF3B4149</color>
+    <color name="avatar_placeholder_foreground">#FF77808A</color>
+</resources>

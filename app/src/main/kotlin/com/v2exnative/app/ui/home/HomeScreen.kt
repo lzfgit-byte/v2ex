@@ -51,12 +51,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
+import com.v2exnative.app.R
 import com.v2exnative.app.ui.common.ErrorState
 import com.v2exnative.app.ui.common.FullScreenLoading
 import com.v2exnative.app.ui.common.TopicItem
@@ -265,6 +267,8 @@ private fun SearchRow(
                 AsyncImage(
                     model = profile.avatar,
                     contentDescription = profile.username,
+                    placeholder = painterResource(R.drawable.ic_avatar_placeholder),
+                    error = painterResource(R.drawable.ic_avatar_placeholder),
                     modifier = Modifier.fillMaxSize().clip(CircleShape),
                 )
             }

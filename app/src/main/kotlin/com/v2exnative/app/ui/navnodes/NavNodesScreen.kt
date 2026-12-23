@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
+import com.v2exnative.app.R
 import com.v2exnative.app.ui.common.ErrorState
 import com.v2exnative.app.ui.common.FullScreenLoading
 import com.v2exnative.app.ui.common.vmFactory
@@ -187,6 +189,8 @@ private fun NodeGridItem(node: NodeOption, onClick: () -> Unit) {
         AsyncImage(
             model = node.avatar,
             contentDescription = node.title,
+            placeholder = painterResource(R.drawable.ic_avatar_placeholder),
+            error = painterResource(R.drawable.ic_avatar_placeholder),
             modifier = Modifier.size(48.dp),
         )
         Text(

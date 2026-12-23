@@ -32,10 +32,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.v2exnative.app.R
 import com.v2exnative.core.data.V2ex
 import com.v2exnative.core.model.NodeOption
 
@@ -156,6 +158,8 @@ private fun NodeRow(node: NodeOption, onClick: () -> Unit) {
         AsyncImage(
             model = node.avatar,
             contentDescription = null,
+            placeholder = painterResource(R.drawable.ic_avatar_placeholder),
+            error = painterResource(R.drawable.ic_avatar_placeholder),
             modifier =
                 Modifier.size(24.dp)
                     .clip(RoundedCornerShape(4.dp))

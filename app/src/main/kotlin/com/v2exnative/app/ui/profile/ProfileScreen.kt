@@ -66,6 +66,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,6 +75,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
+import com.v2exnative.app.R
 import com.v2exnative.app.BuildConfig
 import com.v2exnative.app.settings.SettingsRepository
 import com.v2exnative.app.settings.ThemeMode
@@ -378,6 +380,8 @@ private fun ProfileCard(
                 AsyncImage(
                     model = profile.avatar,
                     contentDescription = profile.username,
+                    placeholder = painterResource(R.drawable.ic_avatar_placeholder),
+                    error = painterResource(R.drawable.ic_avatar_placeholder),
                     modifier = Modifier.size(40.dp).clip(CircleShape),
                 )
                 Spacer(Modifier.width(12.dp))

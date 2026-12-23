@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
+import com.v2exnative.app.R
 import com.v2exnative.app.ui.common.vmFactory
 import com.v2exnative.core.model.RecentTopic
 
@@ -206,6 +208,8 @@ private fun RecentTopicItem(
         AsyncImage(
             model = topic.avatar,
             contentDescription = topic.username,
+            placeholder = painterResource(R.drawable.ic_avatar_placeholder),
+            error = painterResource(R.drawable.ic_avatar_placeholder),
             modifier =
                 Modifier.size(24.dp)
                     .clip(CircleShape)
