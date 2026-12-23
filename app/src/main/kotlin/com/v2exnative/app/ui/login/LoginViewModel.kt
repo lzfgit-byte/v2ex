@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.v2exnative.app.ui.common.ErrorText
 
 class LoginViewModel : ViewModel() {
 
@@ -50,7 +51,7 @@ class LoginViewModel : ViewModel() {
                 _uiState.update { it.copy(loadingInfo = false, info = info, captcha = captcha) }
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(loadingInfo = false, error = error.message ?: "登录页加载失败")
+                    it.copy(loadingInfo = false, error = ErrorText.describe(error, "登录页加载失败"))
                 }
             }
         }
@@ -97,7 +98,7 @@ class LoginViewModel : ViewModel() {
                 }
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(submitting = false, error = error.message ?: "登录失败")
+                    it.copy(submitting = false, error = ErrorText.describe(error, "登录失败"))
                 }
                 // 失败后刷新验证码与 once（与 V2Fun 行为一致）
                 loadInfo()
@@ -120,7 +121,7 @@ class LoginViewModel : ViewModel() {
                 viewModelScope.launch { runCatching { V2ex.tagRepository.refresh() } }
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(submitting = false, error = error.message ?: "登录失败")
+                    it.copy(submitting = false, error = ErrorText.describe(error, "登录失败"))
                 }
             }
         }

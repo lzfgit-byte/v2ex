@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.v2exnative.app.ui.common.ErrorText
 
 /** 消息通知：对应 V2Fun 的 notificationRouter */
 class NotificationsViewModel : ViewModel() {
@@ -60,7 +61,7 @@ class NotificationsViewModel : ViewModel() {
                     it.copy(
                         loading = false,
                         refreshing = false,
-                        error = error.message ?: "加载失败",
+                        error = ErrorText.describe(error, "加载失败"),
                     )
                 }
             }
@@ -80,7 +81,7 @@ class NotificationsViewModel : ViewModel() {
                 }
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(error = error.message ?: "删除失败")
+                    it.copy(error = ErrorText.describe(error, "删除失败"))
                 }
             }
         }

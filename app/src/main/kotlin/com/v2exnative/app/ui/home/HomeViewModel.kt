@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.v2exnative.app.ui.common.ErrorText
 
 /** 单个板块的加载状态（recent/node/xna 支持分页） */
 data class TabState(
@@ -241,7 +242,7 @@ class HomeViewModel : ViewModel() {
                                     latest.copy(
                                         loading = false,
                                         refreshing = false,
-                                        error = error.message ?: "加载失败",
+                                        error = ErrorText.describe(error, "加载失败"),
                                     ))
                     )
                 }

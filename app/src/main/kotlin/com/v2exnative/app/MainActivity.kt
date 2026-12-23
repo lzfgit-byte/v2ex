@@ -2,6 +2,7 @@ package com.v2exnative.app
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.StrictMode
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.lifecycle.lifecycleScope
@@ -24,6 +25,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // 主线程网络误用兜底检测：只记 logcat 不崩溃，线程问题尽早暴露
+        // （节点导航加载失败即主线程阻塞网络被平台拦截所致，见 doc/rules.md）
+        StrictMode.setThreadPolicy(
+            StrictMode.ThreadPolicy.Builder().detectNetwork().penaltyLog().build()
+        )
 
         V2ex.init(this)
         val settingsRepository = SettingsRepository(this)

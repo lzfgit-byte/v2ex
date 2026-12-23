@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.v2exnative.app.ui.common.ErrorText
 
 /** 用户主页：对应 V2Fun 的 MemberDetailScreen + memberRouter */
 class MemberViewModel(private val username: String) : ViewModel() {
@@ -68,7 +69,7 @@ class MemberViewModel(private val username: String) : ViewModel() {
                 }
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(loading = false, error = error.message ?: "加载失败")
+                    it.copy(loading = false, error = ErrorText.describe(error, "加载失败"))
                 }
             }
         }
@@ -164,7 +165,7 @@ class MemberViewModel(private val username: String) : ViewModel() {
                     }
                 }
             } catch (error: Exception) {
-                _uiState.update { it.copy(actionMessage = error.message ?: "操作失败") }
+                _uiState.update { it.copy(actionMessage = ErrorText.describe(error, "操作失败")) }
             }
             _uiState.update { it.copy(working = false) }
         }

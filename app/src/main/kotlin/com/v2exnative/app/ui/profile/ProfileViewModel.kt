@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.v2exnative.app.ui.common.ErrorText
 
 class ProfileViewModel(private val settingsRepository: SettingsRepository) : ViewModel() {
 
@@ -77,7 +78,7 @@ class ProfileViewModel(private val settingsRepository: SettingsRepository) : Vie
                 _message.value =
                     if (amount > 0) "签到成功，已领取 $amount 铜币" else "今天已经签到过了"
             } catch (error: Exception) {
-                _message.value = error.message ?: "签到失败"
+                _message.value = ErrorText.describe(error, "签到失败")
             }
             _checkingIn.value = false
         }
@@ -89,7 +90,7 @@ class ProfileViewModel(private val settingsRepository: SettingsRepository) : Vie
                 V2ex.authRepository.signout(profile.value?.once)
                 _message.value = "已退出登录"
             } catch (error: Exception) {
-                _message.value = error.message ?: "退出登录失败"
+                _message.value = ErrorText.describe(error, "退出登录失败")
             }
         }
     }

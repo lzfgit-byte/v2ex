@@ -57,7 +57,7 @@ fun NodePickerOverlay(
         try {
             nodes = V2ex.nodeRepository.all()
         } catch (e: Exception) {
-            error = e.message ?: "节点加载失败"
+            error = ErrorText.describe(e, "节点加载失败")
         }
     }
 

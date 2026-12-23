@@ -56,7 +56,7 @@ fun ImageUploadButton(
                     val mimeType = context.contentResolver.getType(uri) ?: "image/jpeg"
                     onUploaded(V2ex.client.uploadImageToImgur(bytes, mimeType))
                 } catch (error: Exception) {
-                    onError(error.message ?: "图片上传失败")
+                    onError(ErrorText.describe(error, "图片上传失败"))
                 }
                 uploading = false
             }

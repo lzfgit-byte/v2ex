@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.v2exnative.app.ui.common.ErrorText
 
 /**
  * 节点导航：左侧分组栏（首页 Curated Nodes 解析的分组 + 全部节点），右侧节点网格。
@@ -41,7 +42,7 @@ class NavNodesViewModel : ViewModel() {
                 val nodes = V2ex.nodeRepository.all()
                 _uiState.update { it.copy(nodes = nodes, loading = false) }
             } catch (error: Exception) {
-                _uiState.update { it.copy(loading = false, error = error.message ?: "加载失败") }
+                _uiState.update { it.copy(loading = false, error = ErrorText.describe(error, "加载失败")) }
             }
         }
     }

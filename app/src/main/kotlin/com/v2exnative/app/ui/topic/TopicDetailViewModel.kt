@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.v2exnative.app.ui.common.ErrorText
 
 class TopicDetailViewModel(private val topicId: Long) : ViewModel() {
 
@@ -55,7 +56,7 @@ class TopicDetailViewModel(private val topicId: Long) : ViewModel() {
                 )
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(loading = false, error = error.message ?: "加载失败")
+                    it.copy(loading = false, error = ErrorText.describe(error, "加载失败"))
                 }
             }
         }
@@ -80,7 +81,7 @@ class TopicDetailViewModel(private val topicId: Long) : ViewModel() {
                 }
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(loading = false, error = error.message ?: "加载失败")
+                    it.copy(loading = false, error = ErrorText.describe(error, "加载失败"))
                 }
             }
         }
@@ -106,7 +107,7 @@ class TopicDetailViewModel(private val topicId: Long) : ViewModel() {
                 onResult(true)
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(replying = false, actionMessage = error.message ?: "回复失败")
+                    it.copy(replying = false, actionMessage = ErrorText.describe(error, "回复失败"))
                 }
                 onResult(false)
             }
@@ -132,7 +133,7 @@ class TopicDetailViewModel(private val topicId: Long) : ViewModel() {
                 onResult(true)
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(replying = false, actionMessage = error.message ?: "附言失败")
+                    it.copy(replying = false, actionMessage = ErrorText.describe(error, "附言失败"))
                 }
                 onResult(false)
             }
@@ -154,7 +155,7 @@ class TopicDetailViewModel(private val topicId: Long) : ViewModel() {
                 V2ex.topicRepository.like(topicId, once, cancel)
             } catch (error: Exception) {
                 _uiState.update { state ->
-                    state.copy(topic = topic, actionMessage = error.message ?: "操作失败")
+                    state.copy(topic = topic, actionMessage = ErrorText.describe(error, "操作失败"))
                 }
             }
         }
@@ -171,7 +172,7 @@ class TopicDetailViewModel(private val topicId: Long) : ViewModel() {
                 V2ex.topicRepository.thank(topicId, once)
             } catch (error: Exception) {
                 _uiState.update { state ->
-                    state.copy(topic = topic, actionMessage = error.message ?: "感谢失败")
+                    state.copy(topic = topic, actionMessage = ErrorText.describe(error, "感谢失败"))
                 }
             }
         }
@@ -187,7 +188,7 @@ class TopicDetailViewModel(private val topicId: Long) : ViewModel() {
                     state.topic?.let { state.copy(topic = it.copy(votes = votes)) } ?: state
                 }
             } catch (error: Exception) {
-                _uiState.update { it.copy(actionMessage = error.message ?: "操作失败") }
+                _uiState.update { it.copy(actionMessage = ErrorText.describe(error, "操作失败")) }
             }
         }
     }
@@ -200,7 +201,7 @@ class TopicDetailViewModel(private val topicId: Long) : ViewModel() {
                 V2ex.topicRepository.ignore(topicId, once, cancel)
                 _uiState.update { it.copy(actionMessage = if (cancel) "取消忽略成功" else "忽略成功") }
             } catch (error: Exception) {
-                _uiState.update { it.copy(actionMessage = error.message ?: "操作失败") }
+                _uiState.update { it.copy(actionMessage = ErrorText.describe(error, "操作失败")) }
             }
         }
     }
@@ -225,7 +226,7 @@ class TopicDetailViewModel(private val topicId: Long) : ViewModel() {
                     )
                 }
             } catch (error: Exception) {
-                _uiState.update { it.copy(actionMessage = error.message ?: "感谢失败") }
+                _uiState.update { it.copy(actionMessage = ErrorText.describe(error, "感谢失败")) }
             }
         }
     }

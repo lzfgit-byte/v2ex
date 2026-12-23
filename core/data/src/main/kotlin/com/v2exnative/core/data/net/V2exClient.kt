@@ -168,10 +168,11 @@ class V2exClient(
             }
             .getOrDefault(url)
 
-    /** 读静态资源文本：缓存命中直接返回，未命中走网络并写入缓存（阻塞式，与 getExternalText 同风格） */
-    fun getStaticText(url: String): String =
+    /** 读静态资源文本：缓存命中直接返回，未命中走网络并写入缓存；
+     *  suspend + IO 调度：任何线程调用都安全（阻塞网络在主线程会被平台拦截抛异常） */
+    suspend fun getStaticText(url: String): String =
         staticCache[staticCacheKey(url)]
-            ?: run {
+            ?: withContext(Dispatchers.IO) {
                 val request =
                     Request.Builder().url(url).header("User-Agent", USER_AGENT).get().build()
                 val text =
@@ -388,7 +389,7 @@ class V2exClient(
         return builder.toString()
     }
 
-    private fun handleResponse(response: Response): Document {
+    private suspend fun handleResponse(response: Response): Document {
         if (!response.isSuccessful) {
             throw V2exHttpException(response.code, response.message)
         }
@@ -397,10 +398,10 @@ class V2exClient(
     }
 
     /** 解析 HTML 但不抛 problem（登录 2FA 页自带"请输入验证码"提示） */
-    fun parseDocument(body: String, baseUri: String): Document =
+    suspend fun parseDocument(body: String, baseUri: String): Document =
         handleHtml(body, baseUri, throwOnProblem = false)
 
-    private fun handleHtml(body: String, baseUri: String = "", throwOnProblem: Boolean = true): Document {
+    private suspend fun handleHtml(body: String, baseUri: String = "", throwOnProblem: Boolean = true): Document {
         val document = Jsoup.parse(body, baseUri)
 
         // 站点 problem 区块视为业务错误（与 V2Fun 的响应拦截器一致）；
@@ -461,13 +462,14 @@ class V2exClient(
     private var activityCssHref: String? = null
 
     /** 从页面链接样式表解析活跃度进度条填充档位色表（站点颜色非固定）；失败保留内置兜底 */
-    private fun refreshActivityTierColors(document: Document, store: CheckinStore) {
+    private suspend fun refreshActivityTierColors(document: Document, store: CheckinStore) {
         val href = document.selectFirst("link[rel=stylesheet]")?.attr("href")
         if (href.isNullOrEmpty() || href == activityCssHref) return
-        activityCssHref = href
         val cssText =
             runCatching { getStaticText(URI(document.baseUri()).resolve(href).toString()) }
-                .getOrDefault("")
+                .getOrNull()
+                ?: return // 拉取失败不记 href，下次解析再试；保留内置兜底色
+        activityCssHref = href
         store.updateTierColors(MemberParser.extractActivityTierColors(cssText))
     }
 

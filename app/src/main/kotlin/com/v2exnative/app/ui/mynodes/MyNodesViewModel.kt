@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.v2exnative.app.ui.common.ErrorText
 
 /** 节点收藏：/my/nodes 收藏列表对齐全量节点表 */
 class MyNodesViewModel : ViewModel() {
@@ -35,7 +36,7 @@ class MyNodesViewModel : ViewModel() {
                 _uiState.update { it.copy(nodes = nodes, loading = false) }
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(loading = false, error = error.message ?: "加载失败")
+                    it.copy(loading = false, error = ErrorText.describe(error, "加载失败"))
                 }
             }
         }

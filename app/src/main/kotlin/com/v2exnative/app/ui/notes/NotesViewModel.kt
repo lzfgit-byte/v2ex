@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import com.v2exnative.app.ui.common.ErrorText
 
 /**
  * 记事本：站点原生文件夹（根列表含文件夹行 + 条目行；文件夹视图含该文件夹条目）；
@@ -81,7 +82,7 @@ class NotesViewModel : ViewModel() {
                 _folders.value = V2ex.notesRepository.folderOptions()
                 _draftNotes.value = parseDraftNotes(list)
             } catch (error: Exception) {
-                _message.value = error.message ?: "加载失败"
+                _message.value = ErrorText.describe(error, "加载失败")
             } finally {
                 _loading.value = false
             }

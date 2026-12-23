@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.v2exnative.app.ui.common.ErrorText
 
 /** 搜索：基于 SOV2EX（与 V2Fun 一致） */
 class SearchViewModel : ViewModel() {
@@ -86,7 +87,7 @@ class SearchViewModel : ViewModel() {
                 }
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(loading = false, error = error.message ?: "搜索失败", searched = true)
+                    it.copy(loading = false, error = ErrorText.describe(error, "搜索失败"), searched = true)
                 }
             }
         }

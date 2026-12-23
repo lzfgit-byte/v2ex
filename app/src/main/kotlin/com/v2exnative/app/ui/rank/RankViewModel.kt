@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.v2exnative.app.ui.common.ErrorText
 
 /** 社区排行：对应 V2Fun 的 RankScreen（/top/rich 财富榜、/top/player 消费榜） */
 class RankViewModel : ViewModel() {
@@ -57,7 +58,7 @@ class RankViewModel : ViewModel() {
                 _uiState.update { it.copy(rich = list, richLoading = false, richLoaded = true) }
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(richLoading = false, error = error.message ?: "加载失败")
+                    it.copy(richLoading = false, error = ErrorText.describe(error, "加载失败"))
                 }
             }
         }
@@ -71,7 +72,7 @@ class RankViewModel : ViewModel() {
                 _uiState.update { it.copy(player = list, playerLoading = false, playerLoaded = true) }
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(playerLoading = false, error = error.message ?: "加载失败")
+                    it.copy(playerLoading = false, error = ErrorText.describe(error, "加载失败"))
                 }
             }
         }

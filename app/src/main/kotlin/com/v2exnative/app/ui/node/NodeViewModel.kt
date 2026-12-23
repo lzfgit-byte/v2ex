@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.v2exnative.app.ui.common.ErrorText
 
 /** 节点帖子列表：/go/{name}?p={page} */
 class NodeViewModel(private val nodeName: String) : ViewModel() {
@@ -48,7 +49,7 @@ class NodeViewModel(private val nodeName: String) : ViewModel() {
                 }
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(loading = false, error = error.message ?: "加载失败")
+                    it.copy(loading = false, error = ErrorText.describe(error, "加载失败"))
                 }
             }
         }
@@ -73,7 +74,7 @@ class NodeViewModel(private val nodeName: String) : ViewModel() {
                 }
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(loading = false, error = error.message ?: "加载失败")
+                    it.copy(loading = false, error = ErrorText.describe(error, "加载失败"))
                 }
             }
         }

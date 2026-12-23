@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.v2exnative.app.ui.common.ErrorText
 
 /** 发帖：对应 V2Fun 的 topicRouter.write；草稿本机显式保存（存为草稿）、编辑已存草稿自动续存；
  *  带 topicId 为编辑模式：预填编辑表单（正文/语法）+ 原帖标题/节点，保存走 /edit（节点变更走 /move） */
@@ -92,7 +93,7 @@ class WriteViewModel(
                     )
                 }
             } catch (error: Exception) {
-                _uiState.update { it.copy(loading = false, error = error.message ?: "加载失败") }
+                _uiState.update { it.copy(loading = false, error = ErrorText.describe(error, "加载失败")) }
             }
         }
     }
@@ -168,7 +169,7 @@ class WriteViewModel(
                     _edited.tryEmit(id)
                 } catch (error: Exception) {
                     _uiState.update {
-                        it.copy(submitting = false, error = error.message ?: "保存失败")
+                        it.copy(submitting = false, error = ErrorText.describe(error, "保存失败"))
                     }
                 }
             }
@@ -191,7 +192,7 @@ class WriteViewModel(
                 _published.tryEmit(topicId)
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(submitting = false, error = error.message ?: "发帖失败")
+                    it.copy(submitting = false, error = ErrorText.describe(error, "发帖失败"))
                 }
             }
         }

@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.v2exnative.app.ui.common.ErrorText
 
 /**
  * 特别关注：/my/following 的分页帖子流 + 「我关注的人」列表；
@@ -125,7 +126,7 @@ class MyFollowingViewModel : ViewModel() {
                 _uiState.update { latest ->
                     val currentTab = latest.states[key] ?: TabState()
                     latest.copy(
-                        states = latest.states + (key to currentTab.copy(loading = false, error = error.message ?: "加载失败"))
+                        states = latest.states + (key to currentTab.copy(loading = false, error = ErrorText.describe(error, "加载失败")))
                     )
                 }
             }

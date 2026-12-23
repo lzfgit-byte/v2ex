@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.v2exnative.app.ui.common.ErrorText
 
 /** 主题收藏：/my/topics 分页列表 */
 class MyTopicsViewModel : ViewModel() {
@@ -47,7 +48,7 @@ class MyTopicsViewModel : ViewModel() {
                 }
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(loading = false, error = error.message ?: "加载失败")
+                    it.copy(loading = false, error = ErrorText.describe(error, "加载失败"))
                 }
             }
         }
@@ -72,7 +73,7 @@ class MyTopicsViewModel : ViewModel() {
                 }
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(loading = false, error = error.message ?: "加载失败")
+                    it.copy(loading = false, error = ErrorText.describe(error, "加载失败"))
                 }
             }
         }
