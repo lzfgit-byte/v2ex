@@ -92,6 +92,9 @@ V2EX HTML → Jsoup.parse(body, 最终URL) → handleHtml → Parser → model
 - 深链：`v2exnative://topic/{id}`、`member/{name}`、`node/{name}`、`search?q={词}`（兼容 `/t/`、`/go/` 路径形式）。
 - 评论面板输入框（EditText）实例持在帖子页层级、面板只负责覆盖层附着/脱离：未发送文字
   （含内联图标与光标）跨开合不丢，发送成功才清空；头像 AsyncImage 统一挂默认占位图。
+- 首页板块成员与顺序以站点记事本 "--首页板块--" 条目为同步源（本机 home_tabs prefs 作缓存）：
+  登录/恢复拉取覆盖（条目不存在不同步）、编辑变更立即写回失败回滚、选中项仅本机；
+  板块编辑拖拽工作序持本地、抬手一次性提交，chip 位置弹簧动画（拖中跟手、重排滑向新槽位）。
 - 主题：跟随系统/浅色/深色（SettingsRepository 持久化）。
 
 ### 4.7 测试
