@@ -1,6 +1,10 @@
 package com.v2exnative.app.ui.hometabs
 
 import android.widget.Toast
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -12,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,6 +29,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -32,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -39,13 +47,16 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.navigation.NavController
 import com.v2exnative.app.ui.common.NodePickerOverlay
 import com.v2exnative.core.data.V2ex
 import com.v2exnative.core.model.DefaultHomeTabs
 import com.v2exnative.core.model.HomeTabConfig
 import com.v2exnative.core.model.HomeTabType
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /** 首页板块编辑页：我的板块（点击切换/编辑删除排序）+ 更多板块（点击添加） */
@@ -215,7 +226,11 @@ fun SortTabsScreen(navController: NavController) {
     }
 }
 
-/** 四列网格 chip；编辑态支持拖拽排序与删除角标 */
+/** 四列网格 chip；编辑态支持拖拽排序与删除角标。
+ * 拖拽体验：拖中工作序持在本地（跨格不逐次写回 store，抬手一次性提交）；
+ * chip 位置经弹簧动画滑动（重排时其余 chip 滑向新槽位），被拖 chip 跟手并微放大，
+ * 抬手后弹簧滑入目标槽位；手势订阅仅随编辑态切换重挂（顺序变化不再中断拖拽）。
+ */
 @Composable
 private fun BoardGrid(
     tabs: List<HomeTabConfig>,
@@ -226,104 +241,155 @@ private fun BoardGrid(
 ) {
     val columns = 4
     val density = LocalDensity.current
-    val cellHeightPx = with(density) { 46.dp.toPx() }
-    var gridWidthPx by remember { mutableStateOf(0) }
+    val scope = rememberCoroutineScope()
+    val topPadPx = with(density) { 10.dp.toPx() }
+    val cellHpx = with(density) { 46.dp.toPx() }
+    val chipHPadPx = with(density) { 4.dp.toPx() }
+    var gridWidthPx by remember { mutableStateOf(0f) }
+    val cellWpx = if (gridWidthPx == 0f) 0f else gridWidthPx / columns
 
-    fun indexAt(offset: Offset): Int {
-        if (gridWidthPx == 0) return -1
-        val cellWidth = gridWidthPx / columns.toFloat()
-        val col = (offset.x / cellWidth).toInt().coerceIn(0, columns - 1)
-        val row = (offset.y / cellHeightPx).toInt().coerceAtLeast(0)
-        val index = row * columns + col
-        return if (index < tabs.size) index else -1
+    // 拖中工作序（跨格不写回）；非拖动态与 store 同步
+    var working by remember { mutableStateOf(tabs) }
+    var dragKey by remember { mutableStateOf<String?>(null) }
+    var dragPos by remember { mutableStateOf(Offset.Zero) }
+    var grabOffset by remember { mutableStateOf(Offset.Zero) }
+    LaunchedEffect(tabs) { if (dragKey == null) working = tabs }
+    // 编辑态退出时清拖拽态，避免 chip 粘在手指上
+    LaunchedEffect(editMode) { if (!editMode) dragKey = null }
+
+    fun slotOrigin(index: Int): Offset {
+        val row = index / columns
+        val col = index % columns
+        return Offset(col * cellWpx + chipHPadPx, topPadPx + row * cellHpx)
     }
 
-    Column(
+    fun indexAt(offset: Offset): Int {
+        if (gridWidthPx == 0f) return -1
+        val col = (offset.x / cellWpx).toInt().coerceIn(0, columns - 1)
+        val row = (offset.y / cellHpx).toInt().coerceAtLeast(0)
+        val index = row * columns + col
+        return if (index < working.size) index else -1
+    }
+
+    val rows = (working.size + columns - 1) / columns
+    Box(
         modifier =
             Modifier.fillMaxWidth()
-                .onGloballyPositioned { gridWidthPx = it.size.width }
-                .pointerInput(editMode, tabs) {
+                .height(with(density) { (topPadPx + rows * cellHpx).toDp() })
+                .onGloballyPositioned { gridWidthPx = it.size.width.toFloat() }
+                .pointerInput(editMode) {
                     if (!editMode) return@pointerInput
-                    var dragged = -1
                     detectDragGestures(
-                        onDragStart = { offset -> dragged = indexAt(offset) },
-                        onDragEnd = { dragged = -1 },
-                        onDrag = { change, _ ->
-                            change.consume()
-                            val target = indexAt(change.position)
-                            if (dragged >= 0 && target >= 0 && target != dragged && target < tabs.size) {
-                                val list = tabs.toMutableList()
-                                val item = list.removeAt(dragged)
-                                list.add(target.coerceIn(0, list.size), item)
-                                dragged = target
-                                onReorder(list)
+                        onDragStart = { offset ->
+                            val index = indexAt(offset)
+                            val key = working.getOrNull(index)?.key
+                            if (key != null) {
+                                dragKey = key
+                                dragPos = offset
+                                grabOffset = offset - slotOrigin(index)
                             }
                         },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            val key = dragKey
+                            if (key != null) {
+                                dragPos += amount
+                                val from = working.indexOfFirst { it.key == key }
+                                val target = indexAt(dragPos)
+                                if (from >= 0 && target in working.indices && target != from) {
+                                    working =
+                                        working.toMutableList().apply { add(target, removeAt(from)) }
+                                }
+                            }
+                        },
+                        onDragEnd = {
+                            val list = working
+                            dragKey = null
+                            // 抬手一次性提交（顺序确有变化才写回）
+                            if (list != tabs) scope.launch { onReorder(list) }
+                        },
+                        onDragCancel = { dragKey = null },
                     )
                 }
     ) {
-        tabs.chunked(columns).forEachIndexed { rowIndex, rowItems ->
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                rowItems.forEach { tab ->
-                    Box(
-                        modifier = Modifier.weight(1f).padding(horizontal = 4.dp).height(36.dp),
-                    ) {
-                        BoardChip(
-                            tab = tab,
-                            editMode = editMode,
-                            onClick = { if (!editMode) onSelect(tab) },
-                            onRemove = { onRemove(tab) },
-                        )
-                    }
-                }
-                // 补齐空位保持列宽一致
-                repeat((columns - rowItems.size).coerceAtLeast(0)) {
-                    Spacer(Modifier.weight(1f))
-                }
-            }
-            if (rowIndex == 0) {
-                // 首行顶部间距由容器处理
+        // key(tab.key) 固定 chip 身份：重排时同一 chip 弹簧滑向新槽位
+        working.forEachIndexed { index, tab ->
+            key(tab.key) {
+                val dragging = dragKey == tab.key
+                val slot = slotOrigin(index)
+                BoardChipSlot(
+                    tab = tab,
+                    editMode = editMode,
+                    dragging = dragging,
+                    targetX = if (dragging) dragPos.x - grabOffset.x else slot.x,
+                    targetY = if (dragging) dragPos.y - grabOffset.y else slot.y,
+                    chipWidthPx = cellWpx - chipHPadPx * 2,
+                    onClick = { if (!editMode) onSelect(tab) },
+                    onRemove = { onRemove(tab) },
+                )
             }
         }
     }
 }
 
+/** 单个 chip：位置由弹簧动画驱动（拖中跟手/重排与抬手滑向槽位），拖中微放大置顶 */
 @Composable
-private fun BoardChip(
+private fun BoardChipSlot(
     tab: HomeTabConfig,
     editMode: Boolean,
+    dragging: Boolean,
+    targetX: Float,
+    targetY: Float,
+    chipWidthPx: Float,
     onClick: () -> Unit,
     onRemove: () -> Unit,
 ) {
+    val density = LocalDensity.current
+    // 拖中近零延迟跟手；非拖动态（重排/抬手）弹簧滑入槽位
+    val spec: AnimationSpec<Float> =
+        if (dragging) spring(dampingRatio = 1f, stiffness = 20000f)
+        else spring(dampingRatio = 0.85f, stiffness = 600f)
+    val x by animateFloatAsState(targetX, spec, label = "chipX")
+    val y by animateFloatAsState(targetY, spec, label = "chipY")
+    val scale by animateFloatAsState(if (dragging) 1.06f else 1f, tween(120), label = "chipScale")
     Box(
         modifier =
-            Modifier.fillMaxWidth()
+            Modifier.offset { IntOffset(x.roundToInt(), y.roundToInt()) }
+                .width(with(density) { chipWidthPx.toDp() })
                 .height(36.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .then(if (!editMode) Modifier.clickable(onClick = onClick) else Modifier),
-        contentAlignment = Alignment.Center,
+                .zIndex(if (dragging) 1f else 0f)
+                .graphicsLayer { scaleX = scale; scaleY = scale },
     ) {
-        Text(
-            text = tab.title,
-            fontSize = 15.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (editMode) {
-            Icon(
-                Icons.Default.Close,
-                contentDescription = "移除",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier =
-                    Modifier.align(Alignment.TopEnd)
-                        .size(14.dp)
-                        .background(MaterialTheme.colorScheme.surface, CircleShapeSmall)
-                        .clip(CircleShapeSmall)
-                        .clickable(onClick = onRemove)
-                        .padding(1.dp),
+        Box(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .height(36.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .then(if (!editMode) Modifier.clickable(onClick = onClick) else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = tab.title,
+                fontSize = 15.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+            if (editMode) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = "移除",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier =
+                        Modifier.align(Alignment.TopEnd)
+                            .size(14.dp)
+                            .background(MaterialTheme.colorScheme.surface, CircleShapeSmall)
+                            .clip(CircleShapeSmall)
+                            .clickable(onClick = onRemove)
+                            .padding(1.dp),
+                )
+            }
         }
     }
 }
