@@ -7,7 +7,8 @@
 ### 2026-12-23 11:51 · `4cc1c34` chore: 版本号递增 0.1.58/code 59, release 包推送下载目录
 
 - versionCode 58→59、versionName 0.1.57→0.1.58；重打 `v2ex-native-v0.1.58-release.apk`
-  （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包。
+  （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包；应用户要求发布
+  GitHub Release `v0.1.58`（上传 APK）。
 
 ### 2026-12-23 11:51 · `7fbb780` fix: 未读提醒提及与感谢类通知进帖定位到对应楼层
 
