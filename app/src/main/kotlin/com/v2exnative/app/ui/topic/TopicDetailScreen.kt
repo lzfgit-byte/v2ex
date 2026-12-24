@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -73,6 +74,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
@@ -89,7 +91,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -1379,24 +1383,55 @@ private fun ReplyParentBubble(
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Column(
-                        Modifier.fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
-                            .heightIn(max = 360.dp),
-                    ) {
-                        Text(
-                            text = target.member.username,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        HtmlText(
-                            html = target.parsedContent ?: target.content,
-                            modifier = Modifier.padding(top = 2.dp),
-                            fontSize = 14.sp,
-                            textColor = MaterialTheme.colorScheme.onSurface,
-                            onInternalLinkClick = onInternalLinkClick,
-                        )
+                    val scrollState = rememberScrollState()
+                    var viewportHeightPx by remember { mutableIntStateOf(0) }
+                    val density = LocalDensity.current
+                    Box(Modifier.fillMaxWidth()) {
+                        Column(
+                            Modifier.fillMaxWidth()
+                                // 高度上限在外、滚动在内：上限只约束视口，内容自然高度才可滚动
+                                // （此前 verticalScroll 在外会把可滚内容一并截断，maxValue 恒 0 滚不动）
+                                .heightIn(max = 360.dp)
+                                .onSizeChanged { viewportHeightPx = it.height }
+                                .verticalScroll(scrollState)
+                                .padding(end = 6.dp),
+                        ) {
+                            Text(
+                                text = target.member.username,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            HtmlText(
+                                html = target.parsedContent ?: target.content,
+                                modifier = Modifier.padding(top = 2.dp),
+                                fontSize = 14.sp,
+                                textColor = MaterialTheme.colorScheme.onSurface,
+                                onInternalLinkClick = onInternalLinkClick,
+                            )
+                        }
+                        // 滚动指示条：verticalScroll 默认无滚动条，内容超高时右侧画细条跟随滚动位置
+                        if (scrollState.maxValue > 0 && viewportHeightPx > 0) {
+                            val thumbPx =
+                                (viewportHeightPx.toFloat() * viewportHeightPx.toFloat() /
+                                        (viewportHeightPx + scrollState.maxValue))
+                                    .toInt()
+                                    .coerceAtLeast(16)
+                            val offsetY =
+                                (scrollState.value.toFloat() / scrollState.maxValue *
+                                        (viewportHeightPx - thumbPx))
+                                    .toInt()
+                            Box(
+                                Modifier.align(Alignment.TopEnd)
+                                    .width(3.dp)
+                                    .height(with(density) { thumbPx.toDp() })
+                                    .offset { IntOffset(0, offsetY) }
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                                    ),
+                            )
+                        }
                     }
                 }
             }
