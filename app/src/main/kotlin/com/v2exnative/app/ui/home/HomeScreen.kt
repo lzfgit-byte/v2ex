@@ -1,8 +1,10 @@
 package com.v2exnative.app.ui.home
 
 import android.content.Context
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -106,7 +108,12 @@ fun HomeScreen(
 
     Column(Modifier.fillMaxSize()) {
         SearchRow(navController, loggedIn, profile)
-        TabRow(uiState, viewModel::selectTab, onMenu = { navController.navigate("sortTabs") })
+        TabRow(
+            uiState,
+            viewModel::selectTab,
+            onMenu = { navController.navigate("sortTabs") },
+            onEdit = { navController.navigate("sortTabs?edit=1") },
+        )
         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
         PullToRefreshBox(
@@ -309,11 +316,13 @@ private fun SearchRow(
 }
 
 /** 板块 Tab 行：横向文字 Tab + 选中指示条 + 行尾菜单入口；选中变化（含左右滑动翻页）自动滚动到可视区 */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TabRow(
     uiState: HomeUiState,
     onSelect: (String) -> Unit,
     onMenu: () -> Unit,
+    onEdit: () -> Unit,
 ) {
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
@@ -357,9 +366,13 @@ private fun TabRow(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier =
-                        Modifier.clickable { onSelect(tab.key) }
-                            .onGloballyPositioned { tabWidths[index] = it.size.width }
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        // 长按直接进板块编辑态（免走行尾 ≡ 再点编辑）；点击仍切换板块
+                        Modifier.combinedClickable(
+                            onClick = { onSelect(tab.key) },
+                            onLongClick = { onEdit() },
+                        )
+                        .onGloballyPositioned { tabWidths[index] = it.size.width }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
                     // 选中板块与未选中明显区分：primary 色半粗 + 指示条；未选中灰 normal 无指示条
                     Text(

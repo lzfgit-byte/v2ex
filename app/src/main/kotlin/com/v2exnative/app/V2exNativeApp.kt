@@ -316,7 +316,10 @@ fun V2exNativeApp(settingsRepository: SettingsRepository) {
                 val topicId = entry.arguments?.getString("topicId")?.toLongOrNull() ?: 0L
                 WriteScreen(navController, topicId)
             }
-            composable("sortTabs") { SortTabsScreen(navController) }
+            // edit 可选参数：首页 Tab 行长按 chip 直接以编辑态进入板块编辑页
+            composable("sortTabs?edit={edit}") { entry ->
+                SortTabsScreen(navController, initialEdit = entry.arguments?.getString("edit") == "1")
+            }
             composable("myNodes") { MyNodesScreen(navController) }
             composable("myTopics") { MyTopicsScreen(navController) }
             composable("myFollowing") { MyFollowingScreen(navController) }

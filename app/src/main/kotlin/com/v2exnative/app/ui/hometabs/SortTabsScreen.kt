@@ -5,8 +5,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,10 +63,11 @@ import kotlinx.coroutines.launch
 
 /** 首页板块编辑页：我的板块（点击切换/编辑删除排序）+ 更多板块（点击添加） */
 @Composable
-fun SortTabsScreen(navController: NavController) {
+fun SortTabsScreen(navController: NavController, initialEdit: Boolean = false) {
     val store = V2ex.homeTabsStore
     val tabs by store.tabs.collectAsState()
-    var editMode by remember { mutableStateOf(false) }
+    // 首页 Tab 行长按 chip 直接以编辑态进入（initialEdit）；行尾 ≡ 入口仍为浏览态
+    var editMode by remember { mutableStateOf(initialEdit) }
     var showNodePicker by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -163,6 +166,7 @@ fun SortTabsScreen(navController: NavController) {
             },
             onRemove = { tab -> saveTabs(tabs.filterNot { it.key == tab.key }) },
             onReorder = { list -> saveTabs(list) },
+            onEnterEdit = { editMode = true },
         )
 
         Spacer(Modifier.height(16.dp))
@@ -211,6 +215,7 @@ fun SortTabsScreen(navController: NavController) {
                 onSelect = { tab -> saveTabs(tabs + tab) },
                 onRemove = {},
                 onReorder = {},
+                onEnterEdit = { editMode = true },
             )
         }
     }
@@ -238,6 +243,7 @@ private fun BoardGrid(
     onSelect: (HomeTabConfig) -> Unit,
     onRemove: (HomeTabConfig) -> Unit,
     onReorder: (List<HomeTabConfig>) -> Unit,
+    onEnterEdit: () -> Unit,
 ) {
     val columns = 4
     val density = LocalDensity.current
@@ -326,6 +332,7 @@ private fun BoardGrid(
                     chipWidthPx = cellWpx - chipHPadPx * 2,
                     onClick = { if (!editMode) onSelect(tab) },
                     onRemove = { onRemove(tab) },
+                    onLongClick = onEnterEdit,
                 )
             }
         }
@@ -333,6 +340,7 @@ private fun BoardGrid(
 }
 
 /** 单个 chip：位置由弹簧动画驱动（拖中跟手/重排与抬手滑向槽位），拖中微放大置顶 */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BoardChipSlot(
     tab: HomeTabConfig,
@@ -343,6 +351,7 @@ private fun BoardChipSlot(
     chipWidthPx: Float,
     onClick: () -> Unit,
     onRemove: () -> Unit,
+    onLongClick: () -> Unit,
 ) {
     val density = LocalDensity.current
     // 拖中近零延迟跟手；非拖动态（重排/抬手）弹簧滑入槽位
@@ -366,7 +375,12 @@ private fun BoardChipSlot(
                     .height(36.dp)
                     .clip(RoundedCornerShape(18.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .then(if (!editMode) Modifier.clickable(onClick = onClick) else Modifier),
+                    // 浏览态长按 chip 直接进编辑态（免点「编辑」文字）；点击仍切换板块
+                    .then(
+                        if (!editMode) {
+                            Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                        } else Modifier
+                    ),
             contentAlignment = Alignment.Center,
         ) {
             Text(
