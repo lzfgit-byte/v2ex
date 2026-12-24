@@ -331,7 +331,8 @@ V2Fun 的字号档位（px）映射到 sp：
   「检查更新」瓦片标题后标 8dp 红点（无计数）；手动检查已是最新时清除红点。
 - 「我的」菜单「检查更新」（系统更新图标，非路由入口直接回调）：手动检查中图标位换
   CircularProgressIndicator loading 并禁止重复点击；拉 GitHub Releases latest
-  （lzfgit-byte/v2ex）tag 与当前版本逐段比较；弹窗结果：发现新版本显示「发现新版本 vX（当前 vY）」，
+  （lzfgit-byte/v2ex）tag 与当前版本逐段比较（逐段解析为数字值 + 后缀档：beta 后缀低于同序号
+  正式版，beta 测试包可检出正式发版更新）；弹窗结果：发现新版本显示「发现新版本 vX（当前 vY）」，
   正文展示该 Release 的更新日志（markdown-body HTML、与正文/回复同一解析链渲染、限高 320dp 滚动，
   空日志显示「该版本没有更新日志」）；按钮「应用内下载」流式下载 APK 到 cache/update（进度条+百分比，
   完成后 FileProvider 调系统安装器、失败提示重试或浏览器）与「浏览器打开」浏览器打开 release 页；

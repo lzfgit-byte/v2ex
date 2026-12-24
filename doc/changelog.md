@@ -4,6 +4,21 @@
 
 ---
 
+### 2026-12-24 18:22 · `b66089e` chore: 版本号递增 0.1.66-beta1/code 67, release 包推送下载目录
+
+- versionCode 66→67、versionName 0.1.65→0.1.66-beta1（新约定首个 beta 测试包：下两个正式号加 beta）；
+  重打 `v2ex-native-v0.1.66-beta1-release.apk`（约 12 MB）；推送平板 `/sdcard/Download/` 与 PC
+  下载目录，移除旧包。
+
+### 2026-12-24 18:19 · `89d3d24` fix: 版本比较 beta 后缀低于同序号正式版, beta 测试包可检出正式发版更新
+
+- 隐患：版本逐段比较截掉非数字后缀——`0.1.66-beta1` 与正式 `0.1.66` 比较相等，正式发版后
+  beta 测试包提示「已是最新」、检不出更新。
+- 修复：逐段解析为（数字值, 后缀档），betaN 取 N、无后缀取最高档，正式版高于同序号 beta；
+  app 模块新增四条回归单元测试（beta 对同号正式、beta 递增、同版本、常规递增）。
+- 真机验证：beta 包页脚显示 0.1.66-beta1；手动检查对 latest v0.1.65 提示「当前已是最新版本」
+  比对链路无回归；beta→正式检出由单元测试覆盖。
+
 ### 2026-12-24 18:14 · `0576c4f` chore: 版本号递增 0.1.65/code 66, release 包推送下载目录
 
 - versionCode 65→66、versionName 0.1.64→0.1.65；重打 `v2ex-native-v0.1.65-release.apk`
