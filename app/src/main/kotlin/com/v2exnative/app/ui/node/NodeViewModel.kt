@@ -66,7 +66,7 @@ class NodeViewModel(private val nodeName: String) : ViewModel() {
                 val data = V2ex.nodeRepository.topics(nodeName, nextPage)
                 _uiState.update { state ->
                     state.copy(
-                        topics = state.topics + data.list,
+                        topics = (state.topics + data.list).distinctBy { it.id },
                         page = data.page,
                         lastPage = data.lastPage,
                         loading = false,

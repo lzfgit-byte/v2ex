@@ -95,7 +95,7 @@ class MemberViewModel(private val username: String) : ViewModel() {
                 val data = V2ex.memberRepository.topics(username, page)
                 _uiState.update { state ->
                     state.copy(
-                        topics = state.topics + data.list,
+                        topics = (state.topics + data.list).distinctBy { it.id },
                         topicsPage = data.page,
                         topicsLastPage = data.lastPage,
                         topicsLoading = false,
@@ -120,7 +120,8 @@ class MemberViewModel(private val username: String) : ViewModel() {
                 val data = V2ex.memberRepository.replies(username, page)
                 _uiState.update { state ->
                     state.copy(
-                        replies = state.replies + data.list,
+                        // 回复页随新回复下移，跨页边界会重复条目；条目无回复 id，用主题+时间组合键去重
+                        replies = (state.replies + data.list).distinctBy { it.topicId to it.created },
                         repliesPage = data.page,
                         repliesLastPage = data.lastPage,
                         repliesLoading = false,

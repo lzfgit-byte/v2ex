@@ -76,7 +76,8 @@ class TopicDetailViewModel(private val topicId: Long) : ViewModel() {
                 val detail = V2ex.topicRepository.detail(topicId, nextPage)
                 _uiState.update { state ->
                     state.copy(
-                        replies = state.replies + detail.topic.replies,
+                        // 翻页去重：回复页随新回复插入下移，跨页边界会重复楼层
+                        replies = (state.replies + detail.topic.replies).distinctBy { it.id },
                         page = detail.page,
                         lastPage = detail.lastPage,
                         loading = false,

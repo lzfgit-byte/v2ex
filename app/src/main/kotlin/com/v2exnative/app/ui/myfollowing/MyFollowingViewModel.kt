@@ -137,7 +137,7 @@ class MyFollowingViewModel : ViewModel() {
         _uiState.update { latest ->
             val currentTab = latest.states[key] ?: previous
             latest.copy(
-                states = latest.states + (key to currentTab.copy(topics = currentTab.topics + topics, page = page, lastPage = lastPage, loading = false))
+                states = latest.states + (key to currentTab.copy(topics = (currentTab.topics + topics).distinctBy { it.id }, page = page, lastPage = lastPage, loading = false))
             )
         }
     }

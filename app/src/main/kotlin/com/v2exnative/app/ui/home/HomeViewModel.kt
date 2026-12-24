@@ -165,7 +165,8 @@ class HomeViewModel : ViewModel() {
                     state.tabStates +
                         (key to
                             latest.copy(
-                                topics = latest.topics + topics,
+                                // 翻页去重：站点列表随新帖插入整体下移，跨页边界会重复条目
+                                topics = (latest.topics + topics).distinctBy { it.id },
                                 page = page,
                                 lastPage = lastPage,
                                 loading = false,
@@ -188,7 +189,7 @@ class HomeViewModel : ViewModel() {
                     state.tabStates +
                         (key to
                             latest.copy(
-                                xnas = latest.xnas + xnas,
+                                xnas = (latest.xnas + xnas).distinctBy { it.id },
                                 page = page,
                                 lastPage = lastPage,
                                 loading = false,
