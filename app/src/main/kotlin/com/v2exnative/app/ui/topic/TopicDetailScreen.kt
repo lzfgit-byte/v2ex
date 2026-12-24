@@ -195,6 +195,16 @@ fun TopicDetailScreen(
     // 连接线颜色在 Composable 作用域取出（Canvas 的 DrawScope lambda 内不可读 MaterialTheme）
     val connectorColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
 
+    // 提及候选：当前页已加载到的人员（发帖人在前、回复作者按加载顺序），按用户名去重；
+    // @ 按钮列表首条固定 Livid，其后由该列表填充
+    val loadedPeople =
+        remember(state.topic, state.replies) {
+            buildList {
+                state.topic?.member?.let { add(it.username to it.avatar) }
+                state.replies.forEach { add(it.member.username to it.member.avatar) }
+            }.distinctBy { it.first }
+        }
+
     // 未读提醒跳转定位：优先按载荷纯文本匹配目标回复（提及类载荷即目标回复内容）；
     // 未匹配回落锚点楼层（#reply 片段为楼层号）。目标可能在后页，
     // 未找到且还有页时自动翻页直到找到或无更多
@@ -530,6 +540,8 @@ fun TopicDetailScreen(
                             editText = composerEdit,
                             replying = state.replying,
                             append = appendMode,
+                            // 提及候选：当前页已加载到的人员（列表首条固定 Livid）
+                            people = loadedPeople,
                             // 回复该楼：输入框预填 @用户 #楼层 引用（站点解析成楼中楼）
                             prefixText =
                                 replyTarget?.let { target ->
@@ -869,10 +881,22 @@ private fun ReplyComposerOverlay(
     onDismiss: () -> Unit,
     onSend: (String) -> Unit,
     append: Boolean = false,
+    // 提及候选（当前页已加载到的人员；列表首条固定 Livid）
+    people: List<Pair<String, String?>> = emptyList(),
     prefixText: String = "",
 ) {
     // 表情面板开关（定义对齐 V2Next 脚本：经典表情码 + Unicode 表情分组）
     var emojiOpen by remember { mutableStateOf(false) }
+    // 提及候选列表开关（与表情面板互斥）
+    var mentionOpen by remember { mutableStateOf(false) }
+    // 提及候选：首条固定 Livid，其后为当前加载到的人员（按用户名去重）
+    val mentionList: List<Pair<String, String?>> =
+        remember(people) {
+            buildList {
+                add("Livid" to null)
+                people.forEach { if (it.first != "Livid") add(it) }
+            }
+        }
     // 是否可发送（富编辑纯文本非空）
     var canSend by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
@@ -923,6 +947,15 @@ private fun ReplyComposerOverlay(
         val at = caretAt()
         editText.editableText.insert(at, text)
         editText.setSelection(at + text.length)
+    }
+
+    // 提及追加到输入框末尾（@用户名）；已有内容末尾非空白时先补一个空格分隔
+    fun appendMention(name: String) {
+        val current = editText.text.toString()
+        val suffix =
+            if (current.isNotEmpty() && !current.last().isWhitespace()) " @$name" else "@$name"
+        editText.editableText.append(suffix)
+        editText.setSelection(editText.length())
     }
 
     fun insertEmoticon(code: String, resId: Int) {
@@ -998,6 +1031,41 @@ private fun ReplyComposerOverlay(
                     modifier = Modifier.fillMaxWidth().weight(1f).padding(bottom = 8.dp),
                 )
             }
+            if (mentionOpen) {
+                // 提及候选列表：首条固定 Livid，其后为当前加载到的人员；
+                // 点选行在输入框末尾追加 @用户名 并收起列表
+                Column(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .weight(1f)
+                            .padding(bottom = 8.dp)
+                            .verticalScroll(rememberScrollState()),
+                ) {
+                    mentionList.forEachIndexed { index, (name, avatar) ->
+                        Row(
+                            modifier =
+                                Modifier.fillMaxWidth()
+                                    .clickable {
+                                        appendMention(name)
+                                        mentionOpen = false
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AsyncImage(
+                                model = avatar,
+                                contentDescription = name,
+                                placeholder = painterResource(R.drawable.ic_avatar_placeholder),
+                                error = painterResource(R.drawable.ic_avatar_placeholder),
+                                modifier = Modifier.size(24.dp).clip(CircleShape),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(name, fontSize = 15.sp)
+                        }
+                        if (index < mentionList.lastIndex) HorizontalDivider()
+                    }
+                }
+            }
             Box(
                 modifier =
                     Modifier.fillMaxWidth()
@@ -1042,8 +1110,30 @@ private fun ReplyComposerOverlay(
                 )
                 Spacer(Modifier.width(8.dp))
                 // 表情入口用站点回复框同款圆框笑脸符号（展开/收起表情面板）
-                IconButton(onClick = { emojiOpen = !emojiOpen }) {
+                IconButton(
+                    onClick = {
+                        emojiOpen = !emojiOpen
+                        if (emojiOpen) mentionOpen = false
+                    },
+                ) {
                     SmileyIcon(tint = if (emojiOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                }
+                Spacer(Modifier.width(8.dp))
+                // @ 提及入口：点击弹出候选列表（首条固定 Livid + 当前加载到的人员）
+                IconButton(
+                    onClick = {
+                        mentionOpen = !mentionOpen
+                        if (mentionOpen) emojiOpen = false
+                    },
+                ) {
+                    Text(
+                        "@",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Medium,
+                        color =
+                            if (mentionOpen) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurface,
+                    )
                 }
                 Spacer(Modifier.weight(1f))
                 // 不立即清空输入：发送成功后面板随 onSend 成功收起（输入态重置）；
