@@ -332,7 +332,9 @@ V2Fun 的字号档位（px）映射到 sp：
 - 「我的」菜单「检查更新」（系统更新图标，非路由入口直接回调）：手动检查中图标位换
   CircularProgressIndicator loading 并禁止重复点击；拉 GitHub Releases latest
   （lzfgit-byte/v2ex）tag 与当前版本逐段比较（逐段解析为数字值 + 后缀档：beta 后缀低于同序号
-  正式版，beta 测试包可检出正式发版更新）；弹窗结果：发现新版本显示「发现新版本 vX（当前 vY）」，
+  正式版，beta 测试包可检出正式发版更新）；Atom feed 取 tag 列表过滤新于当前的全部版本（升序、
+  旧在前）逐版拉正文加版本标题合并展示（跨版本更新显示错过版本日志合计）；弹窗为自定义 Dialog：
+  日志区限高 320dp 独立滚动、按钮行固定滚动区外不被挤出；弹窗结果：发现新版本显示「发现新版本 vX（当前 vY）」，
   正文展示该 Release 的更新日志（markdown-body HTML、与正文/回复同一解析链渲染、限高 320dp 滚动，
   空日志显示「该版本没有更新日志」）；按钮「应用内下载」流式下载 APK 到 cache/update（进度条+百分比，
   完成后 FileProvider 调系统安装器、失败提示重试或浏览器）与「浏览器打开」浏览器打开 release 页；
