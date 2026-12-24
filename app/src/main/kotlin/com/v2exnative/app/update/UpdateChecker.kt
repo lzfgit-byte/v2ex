@@ -143,20 +143,30 @@ object UpdateChecker {
         }
     }
 
-    /** 语义化版本比较：latest 各段逐位大于 current 才提示更新 */
-    private fun isNewer(latest: String, current: String): Boolean {
+    /** 语义化版本比较：latest 各段逐位大于 current 才提示更新；beta 后缀低于同序号正式版
+     *  （正式取最高档），beta 测试包才能检出正式发版的更新 */
+    internal fun isNewer(latest: String, current: String): Boolean {
         val left = versionParts(latest)
         val right = versionParts(current)
         for (index in 0 until max(left.size, right.size)) {
-            val l = left.getOrElse(index) { 0 }
-            val r = right.getOrElse(index) { 0 }
-            if (l != r) return l > r
+            val l = left.getOrElse(index) { 0 to 0 }
+            val r = right.getOrElse(index) { 0 to 0 }
+            if (l.first != r.first) return l.first > r.first
+            if (l.second != r.second) return l.second > r.second
         }
         return false
     }
 
-    private fun versionParts(version: String): List<Int> =
+    /** 逐段解析：数字值 + 后缀档（betaN 取 N、无后缀取最高档，正式版高于同序号 beta） */
+    internal fun versionParts(version: String): List<Pair<Int, Int>> =
         version.removePrefix("v").split('.').mapNotNull { part ->
-            part.trim().takeWhile { it.isDigit() }.toIntOrNull()
+            val trimmed = part.trim()
+            val digits = trimmed.takeWhile { it.isDigit() }
+            val num = digits.toIntOrNull() ?: return@mapNotNull null
+            val suffix = trimmed.substring(digits.length)
+            val rank =
+                if (suffix.isEmpty()) Int.MAX_VALUE
+                else suffix.filter { it.isDigit() }.toIntOrNull() ?: 0
+            num to rank
         }
 }
