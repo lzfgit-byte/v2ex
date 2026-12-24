@@ -164,6 +164,40 @@ class ParserTest {
     }
 
     @Test
+    fun `reply count skips gray with digit-prefixed username`() {
+        val html =
+            """
+            <div id="Main">
+              <div class="box">
+                <div class="header">
+                  <small class="gray"><a href="/member/123abc">123abc</a> · <span title="2026-12-24 17:12:24 +08:00">23 分钟前</span> · 31 次点击</small>
+                </div>
+                <span class="gray">22 回复 • 2026-12-24 17:30:00 +08:00</span>
+              </div>
+            </div>
+            """.trimIndent()
+        val topic = TopicParser.parseTopic(Jsoup.parse(html))
+        assertEquals(22, topic.replyCount)
+    }
+
+    @Test
+    fun `reply count zero when topic has no replies`() {
+        val html =
+            """
+            <div id="Main">
+              <div class="box">
+                <div class="header">
+                  <small class="gray"><a href="/member/123abc">123abc</a> · <span title="2026-12-24 17:12:24 +08:00">23 分钟前</span> · 31 次点击</small>
+                </div>
+                <span class="gray">请尽量让自己的回复能够对别人有帮助</span>
+              </div>
+            </div>
+            """.trimIndent()
+        val topic = TopicParser.parseTopic(Jsoup.parse(html))
+        assertEquals(0, topic.replyCount)
+    }
+
+    @Test
     fun `parse base64 text annotation`() {
         // "测试" 的 UTF-8 base64 编码
         val encoded = java.util.Base64.getEncoder().encodeToString("测试".toByteArray())

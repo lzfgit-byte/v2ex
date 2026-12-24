@@ -154,10 +154,14 @@ object TopicParser {
                 )
             }
 
-        // 回复总数："201 replies • ..." / "201 条回复 • ..."——取第一个以数字开头的 .gray
+        // 回复总数："201 replies • ..." / "201 回复 • ..."——取第一个数字后跟回复字样的 .gray；
+        // 字样约束避免头部 .gray 在用户名以数字开头时被误命中为回复数
         val replyCount =
             document.select("#Main .gray").firstNotNullOfOrNull { element ->
-                Regex("^(\\d+)").find(element.text().trim())?.value?.toIntOrNull()
+                Regex("^(\\d+)[\\s\\u00A0]*(?:条)?[\\s\\u00A0]*(?:回复|replies|reply)")
+                    .find(element.text().trim())
+                    ?.groupValues?.get(1)
+                    ?.toIntOrNull()
             } ?: 0
 
         val replies =
