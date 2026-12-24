@@ -44,6 +44,10 @@
   `BuildConfig.VERSION_NAME` 随打包自动；包文件名带版本号，替换下载目录里旧版本包。
 - **GitHub Release 只在用户明确要求时发布**：打包、推送 APK 到下载目录都不自动创建 Release；
   未经明确要求不得发布。
+- **发 Release 流程**（用户说「发个 release」时按序执行）：
+  1. 总结上一次 GitHub Release 到本次之间的全部更新（对照该区间提交历史与 changelog 条目，不漏）；
+  2. 将修改项归纳为简明扼要的要点（带 feat:/fix: 前缀）作为 Release 正文；
+  3. 创建 GitHub Release（打 tag、填正文、上传 APK）。
 - **发布到 GitHub Release 必须带更新日志**：Release 正文写明该版本更新日志（从
   [changelog.md](changelog.md) 对应条目提炼要点；更新日志正文不带 versionCode/versionName
   行，版本信息弹窗标题行已展示）；应用内「检查更新」发现新版本时弹窗展示
