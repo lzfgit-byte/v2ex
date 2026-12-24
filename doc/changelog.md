@@ -4,6 +4,19 @@
 
 ---
 
+### 2026-12-24 18:25 · `19e9975` chore: 版本号递增 0.1.66-beta2/code 68, release 包推送下载目录
+
+- versionCode 67→68、versionName 0.1.66-beta1→0.1.66-beta2（第二个 beta 测试包）；重打
+  `v2ex-native-v0.1.66-beta2-release.apk`（约 12 MB）；推送平板 `/sdcard/Download/` 与 PC
+  下载目录，移除旧包。
+
+### 2026-12-24 18:25 · `254c522` fix: 回复框按钮行改单行纯图标, 消除手机两行大间距
+
+- 现象：手机两行按钮行间距过大、上行仍为文字胶囊（用户截图红框）。
+- 修复：按钮行改单行纯图标——Base64（code 符号）、图片、表情、@ 四图标 + 发送右锚；
+  图标宽 48dp 整行约 268dp 手机窄屏放得下；ImageUploadButton 增 iconOnly 纯图标态。
+- 真机复核：平板单行图标布局与发送右锚正常；单元测试全过。
+
 ### 2026-12-24 18:22 · `b66089e` chore: 版本号递增 0.1.66-beta1/code 67, release 包推送下载目录
 
 - versionCode 66→67、versionName 0.1.65→0.1.66-beta1（新约定首个 beta 测试包：下两个正式号加 beta）；
