@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.v2exnative.app.R
+import com.v2exnative.app.ReadTopicsStore
 import com.v2exnative.core.model.Topic
 import com.v2exnative.core.model.Xna
 
@@ -75,10 +76,19 @@ fun TopicItem(
     val titleColor =
         if (dimmed) MaterialTheme.colorScheme.onSurfaceVariant
         else MaterialTheme.colorScheme.onSurface
+    // 已读背景色：本次运行内打开过的帖子（内存态标记）整行淡色底，未读保持原样
+    val read = ReadTopicsStore.readIds.value.contains(topic.id)
 
     Row(
         modifier =
             Modifier.fillMaxWidth()
+                .then(
+                    if (read) {
+                        Modifier.background(
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.08f)
+                        )
+                    } else Modifier
+                )
                 .clickable(onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

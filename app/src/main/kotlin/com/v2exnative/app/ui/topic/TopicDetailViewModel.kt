@@ -3,6 +3,7 @@ package com.v2exnative.app.ui.topic
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.v2exnative.core.data.V2ex
+import com.v2exnative.app.ReadTopicsStore
 import com.v2exnative.core.model.Reply
 import com.v2exnative.core.model.Topic
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,6 +55,8 @@ class TopicDetailViewModel(private val topicId: Long) : ViewModel() {
                     username = topic.member?.username.orEmpty(),
                     avatar = topic.member?.avatar,
                 )
+                // 已读标记（内存态，app 退出前有效）：列表项显示已读背景色
+                ReadTopicsStore.mark(topic.id)
             } catch (error: Exception) {
                 _uiState.update {
                     it.copy(loading = false, error = ErrorText.describe(error, "加载失败"))
