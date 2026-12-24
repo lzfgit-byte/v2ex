@@ -4,6 +4,19 @@
 
 ---
 
+### 2026-12-24 13:39 · `105df8e` chore: 版本号递增 0.1.62/code 63, release 包推送下载目录
+
+- versionCode 62→63、versionName 0.1.61→0.1.62；重打 `v2ex-native-v0.1.62-release.apk`
+  （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包。
+
+### 2026-12-24 13:39 · `647fd9d` feat: 首页板块 Tab 行与编辑页 chip 长按触发编辑态
+
+- 首页 Tab 行长按板块 chip 直接以编辑态进板块编辑页（路由 `sortTabs?edit=1`），点击仍
+  切换板块；免走行尾 ≡ 再点「编辑」。
+- 板块编辑页浏览态长按「我的板块」「更多板块」网格 chip 进入编辑态（与点「编辑」文字
+  同效）；编辑态拖拽排序语义不变；手势改 `combinedClickable`（保留 ripple）。
+- 应用户要求跳过真机手势验证（平板停图案锁屏）；构建与单元测试通过。
+
 ### 2026-12-24 11:55 · `5bc9dcc` chore: 版本号递增 0.1.61/code 62, release 包推送下载目录
 
 - versionCode 61→62、versionName 0.1.60→0.1.61；重打 `v2ex-native-v0.1.61-release.apk`
