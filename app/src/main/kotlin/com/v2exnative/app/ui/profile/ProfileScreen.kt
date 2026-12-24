@@ -72,6 +72,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
@@ -131,22 +133,44 @@ fun ProfileScreen(
     // 细顶栏（标注：高度缩掉三分之二）：64dp → 21dp，标题文字同步缩小
     Scaffold(topBar = { SlimTopBar() }) { padding ->
         updateMessage?.let { updateText ->
-            AlertDialog(
+            // 自定义弹窗：日志区独立限高滚动，按钮行固定在滚动区外永不被挤出
+            Dialog(
                 onDismissRequest = viewModel::clearUpdate,
-                title = { Text("检查更新") },
-                text = {
+                properties = DialogProperties(),
+            ) {
+                Box(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(24.dp),
+                ) {
                     Column {
+                        Text(
+                            "检查更新",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.height(8.dp))
                         Text(updateText, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                         updateInfo?.let { release ->
                             Spacer(Modifier.height(8.dp))
                             if (release.notesHtml.isNotBlank()) {
-                                // 更新日志：与正文/回复同一解析链渲染（表情/图片显示为图），限高滚动
-                                HtmlText(
-                                    html = release.notesHtml,
-                                    fontSize = 13.sp,
-                                    textColor = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
-                                )
+                                // 更新日志：错过版本合并展示（版本标题 + 正文），
+                                // 与正文/回复同一解析链渲染，限高独立滚动
+                                Box(
+                                    modifier =
+                                        Modifier.fillMaxWidth()
+                                            .heightIn(max = 320.dp)
+                                            .verticalScroll(rememberScrollState()),
+                                ) {
+                                    HtmlText(
+                                        html = release.notesHtml,
+                                        fontSize = 13.sp,
+                                        textColor = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
                             } else {
                                 Text(
                                     "该版本没有更新日志",
@@ -168,30 +192,32 @@ fun ProfileScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                    }
-                },
-                confirmButton = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // 应用内下载：流式下载 APK 后调系统安装器；下载中禁用防重复点击
-                        if (updateInfo != null) {
-                            TextButton(
-                                onClick = { viewModel.downloadUpdate(context) },
-                                enabled = downloadProgress == null,
-                            ) {
-                                Text("应用内下载")
-                            }
-                        }
-                        TextButton(
-                            onClick = {
-                                updateUrl?.let { openExternal(context, it) }
-                                viewModel.clearUpdate()
-                            }
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                         ) {
-                            Text(if (updateUrl != null) "浏览器打开" else "知道了")
+                            // 应用内下载：流式下载 APK 后调系统安装器；下载中禁用防重复点击
+                            if (updateInfo != null) {
+                                TextButton(
+                                    onClick = { viewModel.downloadUpdate(context) },
+                                    enabled = downloadProgress == null,
+                                ) {
+                                    Text("应用内下载")
+                                }
+                            }
+                            TextButton(
+                                onClick = {
+                                    updateUrl?.let { openExternal(context, it) }
+                                    viewModel.clearUpdate()
+                                }
+                            ) {
+                                Text(if (updateUrl != null) "浏览器打开" else "知道了")
+                            }
                         }
                     }
-                },
-            )
+                }
+            }
         }
         Column(
             modifier =

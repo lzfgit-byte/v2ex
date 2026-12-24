@@ -9,6 +9,18 @@ import org.jsoup.Jsoup
  */
 object GithubReleaseParser {
 
+    /** 解析 Releases Atom feed：自各 entry 链接取版本 tag（feed 序为新在上） */
+    fun parseReleaseTags(atom: String): List<String> =
+        Jsoup.parse(atom, "", org.jsoup.parser.Parser.xmlParser())
+            .select("entry link")
+            .mapNotNull { link ->
+                Regex("/releases/tag/([^/?#]+)").find(link.attr("href"))?.groupValues?.get(1)
+            }
+
+    /** 合并多版本更新日志：每版正文前加版本标题行（与正文/回复同一解析链渲染） */
+    fun combineNotes(parts: List<Pair<String, String>>): String =
+        parts.joinToString(separator = "") { (version, notes) -> "<h3>$version</h3>$notes" }
+
     fun parseReleasePage(html: String, pageUrl: String): ReleaseInfo? {
         val document = Jsoup.parse(html)
         val notes = document.selectFirst(".markdown-body")?.html().orEmpty()

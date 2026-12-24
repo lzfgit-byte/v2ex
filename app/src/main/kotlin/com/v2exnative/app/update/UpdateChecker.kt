@@ -54,13 +54,10 @@ object UpdateChecker {
     suspend fun checkSilently() {
         if (launchProbed) return
         launchProbed = true
-        val release = runCatching { withContext(Dispatchers.IO) { latest() } }.getOrNull() ?: return
-        _newVersion.value =
-            if (isNewer(release.first, BuildConfig.VERSION_NAME)) {
-                NewVersion(release.first, release.second)
-            } else {
-                null
-            }
+        val latestTag =
+            runCatching { withContext(Dispatchers.IO) { newerTags(BuildConfig.VERSION_NAME) } }
+                .getOrNull()?.lastOrNull() ?: return
+        _newVersion.value = NewVersion(latestTag, pageUrl(latestTag))
     }
 
     /** 手动检查：置 loading 后比对版本；有新版本再拉 release 页信息供弹窗 */
@@ -68,17 +65,18 @@ object UpdateChecker {
         if (_checking.value) return ManualResult.Failure
         _checking.value = true
         try {
-            val release = runCatching { withContext(Dispatchers.IO) { latest() } }.getOrNull()
-                ?: return ManualResult.Failure
             val current = BuildConfig.VERSION_NAME
-            if (!isNewer(release.first, current)) {
+            val tags = runCatching { withContext(Dispatchers.IO) { newerTags(current) } }.getOrNull()
+                ?: return ManualResult.Failure
+            val latestTag = tags.lastOrNull()
+            if (latestTag == null) {
                 _newVersion.value = null
                 return ManualResult.UpToDate(current)
             }
-            _newVersion.value = NewVersion(release.first, release.second)
-            val info =
-                runCatching { withContext(Dispatchers.IO) { releaseInfo(release.second) } }.getOrNull()
-            return ManualResult.Available(release.first, release.second, info)
+            _newVersion.value = NewVersion(latestTag, pageUrl(latestTag))
+            // 错过的版本日志合并展示（升序逐版拉正文加版本标题）；APK 直链取最新版
+            val info = runCatching { withContext(Dispatchers.IO) { combinedInfo(tags) } }.getOrNull()
+            return ManualResult.Available(latestTag, pageUrl(latestTag), info)
         } finally {
             _checking.value = false
         }
@@ -141,6 +139,54 @@ object UpdateChecker {
             if (!response.isSuccessful) return null
             return GithubReleaseParser.parseReleasePage(response.body?.string().orEmpty(), pageUrl)
         }
+    }
+
+    /** release 页地址（web 路线不限流） */
+    private fun pageUrl(tag: String) = "https://github.com/lzfgit-byte/v2ex/releases/tag/$tag"
+
+    /** 拉 Releases Atom feed 文本（web 路线不限流） */
+    private fun atom(): String? {
+        val request =
+            Request.Builder()
+                .url("https://github.com/lzfgit-byte/v2ex/releases.atom")
+                .header("User-Agent", V2exClient.USER_AGENT)
+                .get()
+                .build()
+        client.newCall(request).execute().use { response ->
+            return if (response.isSuccessful) response.body?.string() else null
+        }
+    }
+
+    /** 新于当前的版本列表（升序、旧在前）：Atom feed 取 tag 逐段过滤；拉取失败回落 /latest 单标签 */
+    private fun newerTags(current: String): List<String> {
+        val tags =
+            GithubReleaseParser.parseReleaseTags(atom().orEmpty())
+                .distinct()
+                .filter { isNewer(it, current) }
+        if (tags.isEmpty()) {
+            val single = latest()?.first ?: return emptyList()
+            return if (isNewer(single, current)) listOf(single) else emptyList()
+        }
+        return tags.sortedWith { a, b ->
+            when {
+                isNewer(b, a) -> -1
+                isNewer(a, b) -> 1
+                else -> 0
+            }
+        }
+    }
+
+    /** 合并错过版本的更新日志：升序逐版拉 release 页解析正文加版本标题；APK 直链与页取最新版 */
+    private fun combinedInfo(tags: List<String>): ReleaseInfo? {
+        val latest = runCatching { releaseInfo(pageUrl(tags.last())) }.getOrNull() ?: return null
+        val parts =
+            tags.mapNotNull { tag ->
+                val info =
+                    if (tag == tags.last()) latest
+                    else runCatching { releaseInfo(pageUrl(tag)) }.getOrNull()
+                info?.let { tag to it.notesHtml }
+            }
+        return latest.copy(notesHtml = GithubReleaseParser.combineNotes(parts))
     }
 
     /** 语义化版本比较：latest 各段逐位大于 current 才提示更新；beta 后缀低于同序号正式版
