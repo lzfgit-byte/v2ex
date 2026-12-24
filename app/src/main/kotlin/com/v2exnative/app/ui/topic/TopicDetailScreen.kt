@@ -1150,6 +1150,18 @@ private fun ReplyComposerOverlay(
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
                             shape = RoundedCornerShape(8.dp),
                         )
+                        // 输入框整块可点：文字带由 EditText 原生处理聚焦弹键盘，内边距/空白区
+                        // （非 EditText 布局范围）由本 clickable 兜底聚焦弹键盘；无指示不闪动
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            editText.requestFocus()
+                            editText.post {
+                                (context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+                                    ?.showSoftInput(editText, InputMethodManager.SHOW_FORCED)
+                            }
+                        }
                         .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 AndroidView(factory = { editText }, modifier = Modifier.fillMaxWidth())
