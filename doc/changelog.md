@@ -7,7 +7,8 @@
 ### 2026-12-24 11:55 · `5bc9dcc` chore: 版本号递增 0.1.61/code 62, release 包推送下载目录
 
 - versionCode 61→62、versionName 0.1.60→0.1.61；重打 `v2ex-native-v0.1.61-release.apk`
-  （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包。
+  （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包；应用户要求发布
+  GitHub Release `v0.1.61`（上传 APK）。
 
 ### 2026-12-24 11:55 · `fb0825f` fix: 未读提醒跳转按通知载荷文本匹配目标回复, 感谢类锚点为生成时回复数不再误用为楼层
 
