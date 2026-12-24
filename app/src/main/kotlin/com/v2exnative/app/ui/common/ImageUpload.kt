@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,12 +35,14 @@ import kotlinx.coroutines.launch
  * 「图片」上传主色圆钮（对应 V2Fun 的 UploadImageButton）：
  * 系统图片选择器 → 读字节 → 上传 Imgur → 回调返回图片直链。
  * 上传期间禁用并显示状态，失败回调错误文案。
+ * [iconOnly] 纯图标态（回复框按钮行）：无底色 IconButton，上传中主色示忙。
  */
 @Composable
 fun ImageUploadButton(
     onUploaded: (String) -> Unit,
     onError: (String) -> Unit,
     modifier: Modifier = Modifier,
+    iconOnly: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -61,6 +64,28 @@ fun ImageUploadButton(
                 uploading = false
             }
         }
+
+    if (iconOnly) {
+        IconButton(
+            modifier = modifier,
+            enabled = !uploading,
+            onClick = {
+                launcher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            },
+        ) {
+            Icon(
+                Icons.Default.Image,
+                contentDescription = if (uploading) "上传中" else "图片",
+                tint =
+                    if (uploading) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        return
+    }
 
     Row(
         modifier =

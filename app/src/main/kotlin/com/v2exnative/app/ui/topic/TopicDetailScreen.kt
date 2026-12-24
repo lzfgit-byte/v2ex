@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,6 +47,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.ArrowCircleUp
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Forum
@@ -961,8 +961,8 @@ private fun ReplyComposerOverlay(
 
     // 按钮组拆为命名组合函数：窄屏（手机）拆两行平铺、宽屏单行右锚发送，共用同一实例与逻辑
     val base64Button: @Composable () -> Unit = {
-        PrimaryPillButton(
-            text = "+ Base64",
+        // Base64 入口纯图标化（替代「+ Base64」文字胶囊）：code 符号，点击替换选中文本
+        IconButton(
             onClick = {
                 val start = min(editText.selectionStart, editText.selectionEnd).coerceAtLeast(0)
                 val end = max(editText.selectionStart, editText.selectionEnd).coerceAtMost(editText.length())
@@ -976,12 +976,20 @@ private fun ReplyComposerOverlay(
                     editText.setSelection(start + encoded.length)
                 }
             },
-        )
+        ) {
+            Icon(
+                Icons.Filled.Code,
+                contentDescription = "Base64",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
+            )
+        }
     }
     val imageButton: @Composable () -> Unit = {
         ImageUploadButton(
             onUploaded = { url -> insertPlain(url) },
             onError = { message -> Toast.makeText(context, message, Toast.LENGTH_SHORT).show() },
+            iconOnly = true,
         )
     }
     val emojiButton: @Composable () -> Unit = {
@@ -1146,37 +1154,19 @@ private fun ReplyComposerOverlay(
             ) {
                 AndroidView(factory = { editText }, modifier = Modifier.fillMaxWidth())
             }
-            // 按钮行自适应：窄屏（手机）拆两行平铺（功能键一行、发送右锚），
-            // 避免按钮被挤压竖排换行；宽屏（平板）单行、发送右锚不变
-            BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                if (maxWidth < 480.dp) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            base64Button()
-                            Spacer(Modifier.width(8.dp))
-                            imageButton()
-                            Spacer(Modifier.weight(1f))
-                            sendButton()
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            emojiButton()
-                            Spacer(Modifier.width(8.dp))
-                            mentionButton()
-                        }
-                    }
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        base64Button()
-                        Spacer(Modifier.width(8.dp))
-                        imageButton()
-                        Spacer(Modifier.width(8.dp))
-                        emojiButton()
-                        Spacer(Modifier.width(8.dp))
-                        mentionButton()
-                        Spacer(Modifier.weight(1f))
-                        sendButton()
-                    }
-                }
+            // 按钮行单行纯图标：Base64/图片/表情/@ 四图标 + 发送右锚；
+            // 图标宽 48dp 整行约 276dp，手机窄屏也放得下，不再拆两行留大间距
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                base64Button()
+                imageButton()
+                emojiButton()
+                mentionButton()
+                Spacer(Modifier.weight(1f))
+                sendButton()
             }
         }
     }
