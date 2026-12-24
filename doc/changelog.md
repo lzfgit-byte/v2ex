@@ -8,6 +8,7 @@
 
 - versionCode 64→65、versionName 0.1.63→0.1.64；重打 `v2ex-native-v0.1.64-release.apk`
   （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包。
+- 应用户要求发布 GitHub Release v0.1.64（上传 APK）。
 
 ### 2026-12-24 18:04 · `9ed9d02` feat: 回复框加 @ 提及按钮, 点选弹出候选列表(首条 Livid)并追加 @用户名
 
