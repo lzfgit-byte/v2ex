@@ -40,8 +40,9 @@
   抓动画中间帧需设备端 `screencap -p /sdcard/…` 时，pull 后立即 `adb shell rm` 删除设备文件。
 - debug 包可 `run-as com.v2exnative cat shared_prefs/…` 直接读本地状态排查。
 - release 构建用 debug 签名（与已装调试包同签名，可直接覆盖安装）；release APK 推送到手机 `/sdcard/Download/` 供手动安装。
-- **每次打包递增版本号**：versionCode +1、versionName 修订号 +1（如 0.1.0 → 0.1.1）；「我的」页脚版本读
-  `BuildConfig.VERSION_NAME` 随打包自动；包文件名带版本号，替换下载目录里旧版本包。
+- **版本号约定**：测试包用下两个正式号加 beta（如 0.1.66-beta1、0.1.66-beta2，beta 序号随测试打包递增）；
+  **只有发版时才定稿新的正式版本号**（去 beta 为 0.1.66 首次发布）；versionCode 每次打包 +1（保证覆盖安装）；
+  「我的」页脚版本读 `BuildConfig.VERSION_NAME` 随打包自动；包文件名带版本号，替换下载目录里旧版本包。
 - **GitHub Release 只在用户明确要求时发布**：打包、推送 APK 到下载目录都不自动创建 Release；
   未经明确要求不得发布。
 - **发 Release 流程**（用户说「发个 release」时按序执行）：
