@@ -4,6 +4,14 @@
 
 ---
 
+### 2026-12-24 18:42 · `a5e5404` chore: 版本号定稿 0.1.66/code 70, release 包推送下载目录
+
+- versionCode 69→70、versionName 0.1.66-beta3→0.1.66（新约定首个正式定稿号）；重打
+  `v2ex-native-v0.1.66-release.apk`（约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，
+  移除旧包。
+- 应用户要求删除 v0.1.65 Release，将其更新日志（含此前并入的 v0.1.64）并入 v0.1.66 重新发布
+  （上传 APK）。
+
 ### 2026-12-24 18:34 · `25ab9bf` chore: 版本号递增 0.1.66-beta3/code 69, release 包推送下载目录
 
 - versionCode 68→69、versionName 0.1.66-beta2→0.1.66-beta3（第三个 beta 测试包）；重打
@@ -51,7 +59,6 @@
 
 - versionCode 65→66、versionName 0.1.64→0.1.65；重打 `v2ex-native-v0.1.65-release.apk`
   （约 12 MB）；推送平板 `/sdcard/Download/` 与 PC 下载目录，移除旧包。
-- 应用户要求删除 v0.1.64 Release 并将其更新日志并入 v0.1.65 重新发布（上传 APK）。
 
 ### 2026-12-24 18:14 · `532afc8` fix: 回复框按钮行窄屏拆两行平铺, 修复手机端挤压竖排换行
 
