@@ -4,6 +4,20 @@
 
 ---
 
+### 2026-12-24 19:12 · `28ba68f` chore: 版本号递增 0.1.67-beta1/code 71, release 包推送下载目录
+
+- versionCode 70→71、versionName 0.1.66→0.1.67-beta1（新正式号首个 beta 测试包）；重打
+  `v2ex-native-v0.1.67-beta1-release.apk`（约 12 MB）；推送平板 `/sdcard/Download/` 与 PC
+  下载目录，移除旧包。
+
+### 2026-12-24 19:11 · `3c46c04` fix: 评论输入框键盘收起后点框内任意位置聚焦弹键盘
+
+- 现象：键盘收起后点评论输入框只有上部文字带能弹键盘，下部空白区/内边距点击无反应——
+  AndroidView 只按内容高度布局，其余区域被面板无操作 clickable 吞掉。
+- 修复：输入框外框整块加无指示 clickable 兜底——点内边距/空白区时 requestFocus +
+  showSoftInput 重新弹键盘；文字带仍由 EditText 原生处理；点击不穿透遮罩误收起。
+- 真机验证：键盘收起后点输入框下部空白区、底部内边距条带均弹出键盘；输入与发送行为不变。
+
 ### 2026-12-24 18:42 · `a5e5404` chore: 版本号定稿 0.1.66/code 70, release 包推送下载目录
 
 - versionCode 69→70、versionName 0.1.66-beta3→0.1.66（新约定首个正式定稿号）；重打
