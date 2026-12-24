@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -958,6 +959,70 @@ private fun ReplyComposerOverlay(
         editText.setSelection(editText.length())
     }
 
+    // 按钮组拆为命名组合函数：窄屏（手机）拆两行平铺、宽屏单行右锚发送，共用同一实例与逻辑
+    val base64Button: @Composable () -> Unit = {
+        PrimaryPillButton(
+            text = "+ Base64",
+            onClick = {
+                val start = min(editText.selectionStart, editText.selectionEnd).coerceAtLeast(0)
+                val end = max(editText.selectionStart, editText.selectionEnd).coerceAtMost(editText.length())
+                if (start == end) {
+                    Toast.makeText(context, "请选择文字后再点击", Toast.LENGTH_SHORT).show()
+                } else {
+                    val encoded =
+                        Base64.getEncoder()
+                            .encodeToString(plainOf(editText.editableText, start, end).toByteArray())
+                    editText.editableText.replace(start, end, encoded)
+                    editText.setSelection(start + encoded.length)
+                }
+            },
+        )
+    }
+    val imageButton: @Composable () -> Unit = {
+        ImageUploadButton(
+            onUploaded = { url -> insertPlain(url) },
+            onError = { message -> Toast.makeText(context, message, Toast.LENGTH_SHORT).show() },
+        )
+    }
+    val emojiButton: @Composable () -> Unit = {
+        // 表情入口用站点回复框同款圆框笑脸符号（展开/收起表情面板）
+        IconButton(
+            onClick = {
+                emojiOpen = !emojiOpen
+                if (emojiOpen) mentionOpen = false
+            },
+        ) {
+            SmileyIcon(tint = if (emojiOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+        }
+    }
+    val mentionButton: @Composable () -> Unit = {
+        // @ 提及入口：点击弹出候选列表（首条固定 Livid + 当前加载到的人员）
+        IconButton(
+            onClick = {
+                mentionOpen = !mentionOpen
+                if (mentionOpen) emojiOpen = false
+            },
+        ) {
+            Text(
+                "@",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Medium,
+                color =
+                    if (mentionOpen) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+    val sendButton: @Composable () -> Unit = {
+        // 不立即清空输入：发送成功后面板随 onSend 成功收起（输入态重置）；
+        // 失败时保留内容便于修改重发
+        PrimaryPillButton(
+            text = if (replying) "发送中" else "发送",
+            enabled = !replying && canSend,
+            onClick = { onSend(plainOf(editText.editableText).trim()) },
+        )
+    }
+
     fun insertEmoticon(code: String, resId: Int) {
         val at = caretAt()
         // 本地资产（随应用打包）：立即插真图，不下载不等待
@@ -1081,68 +1146,37 @@ private fun ReplyComposerOverlay(
             ) {
                 AndroidView(factory = { editText }, modifier = Modifier.fillMaxWidth())
             }
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PrimaryPillButton(
-                    text = "+ Base64",
-                    onClick = {
-                        val start = min(editText.selectionStart, editText.selectionEnd).coerceAtLeast(0)
-                        val end = max(editText.selectionStart, editText.selectionEnd).coerceAtMost(editText.length())
-                        if (start == end) {
-                            Toast.makeText(context, "请选择文字后再点击", Toast.LENGTH_SHORT).show()
-                        } else {
-                            val encoded =
-                                Base64.getEncoder()
-                                    .encodeToString(plainOf(editText.editableText, start, end).toByteArray())
-                            editText.editableText.replace(start, end, encoded)
-                            editText.setSelection(start + encoded.length)
+            // 按钮行自适应：窄屏（手机）拆两行平铺（功能键一行、发送右锚），
+            // 避免按钮被挤压竖排换行；宽屏（平板）单行、发送右锚不变
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                if (maxWidth < 480.dp) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            base64Button()
+                            Spacer(Modifier.width(8.dp))
+                            imageButton()
+                            Spacer(Modifier.weight(1f))
+                            sendButton()
                         }
-                    },
-                )
-                Spacer(Modifier.width(8.dp))
-                ImageUploadButton(
-                    onUploaded = { url -> insertPlain(url) },
-                    onError = { message ->
-                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-                    },
-                )
-                Spacer(Modifier.width(8.dp))
-                // 表情入口用站点回复框同款圆框笑脸符号（展开/收起表情面板）
-                IconButton(
-                    onClick = {
-                        emojiOpen = !emojiOpen
-                        if (emojiOpen) mentionOpen = false
-                    },
-                ) {
-                    SmileyIcon(tint = if (emojiOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            emojiButton()
+                            Spacer(Modifier.width(8.dp))
+                            mentionButton()
+                        }
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        base64Button()
+                        Spacer(Modifier.width(8.dp))
+                        imageButton()
+                        Spacer(Modifier.width(8.dp))
+                        emojiButton()
+                        Spacer(Modifier.width(8.dp))
+                        mentionButton()
+                        Spacer(Modifier.weight(1f))
+                        sendButton()
+                    }
                 }
-                Spacer(Modifier.width(8.dp))
-                // @ 提及入口：点击弹出候选列表（首条固定 Livid + 当前加载到的人员）
-                IconButton(
-                    onClick = {
-                        mentionOpen = !mentionOpen
-                        if (mentionOpen) emojiOpen = false
-                    },
-                ) {
-                    Text(
-                        "@",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Medium,
-                        color =
-                            if (mentionOpen) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                // 不立即清空输入：发送成功后面板随 onSend 成功收起（输入态重置）；
-                // 失败时保留内容便于修改重发
-                PrimaryPillButton(
-                    text = if (replying) "发送中" else "发送",
-                    enabled = !replying && canSend,
-                    onClick = { onSend(plainOf(editText.editableText).trim()) },
-                )
             }
         }
     }
