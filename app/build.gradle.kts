@@ -1,4 +1,4 @@
-plugins {
+﻿plugins {
     id("com.android.application")
     kotlin("android")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -12,8 +12,8 @@ android {
         applicationId = "com.v2exnative"
         minSdk = 26
         targetSdk = 34
-        versionCode = 68
-        versionName = "0.1.66-beta2"
+        versionCode = 69
+        versionName = "0.1.66-beta3"
     }
 
     buildFeatures {
