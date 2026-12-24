@@ -52,9 +52,14 @@ object NotificationParser {
                 nextActionText = textAfterLink(links.getOrNull(1)),
                 created = actionTd.selectFirst(".snow")?.text()?.trim(),
                 contentHtml = actionTd.selectFirst(".payload")?.html(),
+                payloadText = normalizeText(actionTd.selectFirst(".payload")?.text()),
                 once = once,
             )
         }
+
+    /** 空白（含换行/多空格）折叠为单空格并去首尾；空串归 null。进帖目标回复匹配用 */
+    fun normalizeText(raw: String?): String? =
+        raw?.replace(Regex("\\s+"), " ")?.trim()?.ifBlank { null }
 
     /** 链接节点后面的相邻文本节点（如「感谢了」「在」）；相邻若是元素则跳过 */
     private fun textAfterLink(link: Element?): String? {

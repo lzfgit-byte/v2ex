@@ -119,11 +119,13 @@ import com.v2exnative.app.ui.common.classicEmoticons
 import com.v2exnative.app.ui.common.handleInternalLink
 import com.v2exnative.app.ui.common.vmFactory
 import com.v2exnative.core.data.V2ex
+import com.v2exnative.core.data.parse.NotificationParser
 import com.v2exnative.core.model.Reply
 import com.v2exnative.core.model.ReplyQuote
 import com.v2exnative.core.model.Supplement
 import com.v2exnative.core.model.Topic
 import java.util.Base64
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
@@ -134,6 +136,7 @@ fun TopicDetailScreen(
     topicId: Long,
     navController: NavController,
     replyId: Long? = null,
+    payloadHint: String? = null,
 ) {
     val viewModel: TopicDetailViewModel =
         viewModel(
@@ -188,26 +191,41 @@ fun TopicDetailScreen(
     // 连接线颜色在 Composable 作用域取出（Canvas 的 DrawScope lambda 内不可读 MaterialTheme）
     val connectorColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
 
-    // 未读提醒跳转定位：回复列表加载后定位到目标楼层；目标可能在后页，
-    // 未找到且还有页时自动翻页直到找到或无更多。通知链接 #reply 片段是楼层号
-    // （非回复主键 id，主键为 r_ 大 id），按楼层号匹配
+    // 未读提醒跳转定位：优先按载荷纯文本匹配目标回复（提及类载荷即目标回复内容）；
+    // 未匹配回落锚点楼层（#reply 片段为楼层号）。目标可能在后页，
+    // 未找到且还有页时自动翻页直到找到或无更多
     val targetIndex =
-        remember(replyNodes, replyId) {
-            if (replyId == null) -1 else replyNodes.indexOfFirst { it.reply.no?.toLong() == replyId }
+        remember(replyNodes, replyId, payloadHint) {
+            findReplyTargetIndex(replyNodes, replyId, payloadHint)
         }
-    LaunchedEffect(replyId, targetIndex, state.page, state.lastPage, state.loading) {
-        if (replyId != null && targetIndex < 0 && !state.loading && state.page > 0 && state.page < state.lastPage) {
+    LaunchedEffect(replyId, payloadHint, targetIndex, state.page, state.lastPage, state.loading) {
+        if ((replyId != null || payloadHint != null) && targetIndex < 0 && !state.loading && state.page > 0 && state.page < state.lastPage) {
             viewModel.loadMore()
         }
     }
     // 定位到目标楼层并闪烁几次提示（flashTarget 驱动对应行脉冲背景）
     var flashTarget by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(replyId, targetIndex, state.topic) {
-        if (replyId != null && targetIndex >= 0) {
-            val topic = state.topic
-            val headerCount = if (topic != null) 4 + topic.supplements.size else 0
+    LaunchedEffect(replyId, payloadHint, targetIndex, state.topic) {
+        if (targetIndex >= 0 && (replyId != null || payloadHint != null)) {
+            val topic = state.topic ?: return@LaunchedEffect
+            val headerCount = 4 + topic.supplements.size
             listState.scrollToItem(headerCount + targetIndex)
             flashTarget = replyNodes[targetIndex].reply.id
+            // 列表测量稳定后复核一次定位：组合期 scrollToItem 在条目数滞后时可能偏行数
+            delay(150)
+            val latest = viewModel.uiState.value
+            val latestTopic = latest.topic
+            if (latestTopic != null) {
+                val latestIndex =
+                    findReplyTargetIndex(
+                        ReplyTree.flatten(ReplyTree.build(latest.replies)),
+                        replyId,
+                        payloadHint,
+                    )
+                if (latestIndex >= 0) {
+                    listState.scrollToItem(4 + latestTopic.supplements.size + latestIndex)
+                }
+            }
         }
     }
 
@@ -548,6 +566,35 @@ fun TopicDetailScreen(
             }
         }
     }
+}
+
+/**
+ * 跳转目标回复索引（扁平列表内）：优先载荷纯文本匹配（相等或包含，双方均 ≥6 字才按包含），
+ * 感谢类通知锚点为生成时回复数而非被感谢楼层，文本匹配更可靠；未匹配回落锚点楼层号。
+ */
+private fun findReplyTargetIndex(
+    nodes: List<ReplyNode>,
+    replyId: Long?,
+    hint: String?,
+): Int {
+    if (nodes.isEmpty()) return -1
+    val normalizedHint = NotificationParser.normalizeText(hint)
+    if (normalizedHint != null) {
+        val byText =
+            nodes.indexOfFirst { node ->
+                val text = NotificationParser.normalizeText(node.reply.text)
+                if (text == null) return@indexOfFirst false
+                when {
+                    text == normalizedHint -> true
+                    normalizedHint.length >= 6 && text.contains(normalizedHint) -> true
+                    text.length >= 6 && normalizedHint.contains(text) -> true
+                    else -> false
+                }
+            }
+        if (byText >= 0) return byText
+    }
+    if (replyId == null) return -1
+    return nodes.indexOfFirst { it.reply.no?.toLong() == replyId }
 }
 
 /** 头部：头像 + 用户名/节点 + 时间·点击 + 更多菜单 */

@@ -127,6 +127,8 @@ data class Notice(
     val created: String? = null,
     /** 通知载荷（回复内容等），原始 HTML */
     val contentHtml: String? = null,
+    /** 载荷纯文本（空白折叠）：进帖定位目标回复用（感谢类锚点为生成时回复数，非被感谢楼层） */
+    val payloadText: String? = null,
     /** 删除通知所需令牌 */
     val once: String? = null,
 )

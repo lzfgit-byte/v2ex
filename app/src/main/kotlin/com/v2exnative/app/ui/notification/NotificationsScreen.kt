@@ -1,5 +1,6 @@
 package com.v2exnative.app.ui.notification
 
+import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
@@ -108,10 +109,18 @@ fun NotificationsScreen(
                                 onTopicClick = {
                                     val notice = state.notices[index]
                                     notice.topicId?.let { tid ->
-                                        // 带回复楼层锚点跳转：帖子页定位到该楼并闪烁提示
+                                        // 带锚点 + 载荷引用跳转：帖子页优先按载荷纯文本匹配目标回复
+                                        // （感谢类锚点为生成时回复数而非被感谢楼层），未匹配回落锚点楼层
                                         val rid = notice.replyId
+                                        val hint = notice.payloadText?.let { Uri.encode(it) }
                                         navController.navigate(
-                                            if (rid != null) "topic/$tid?reply=$rid" else "topic/$tid"
+                                            buildString {
+                                                append("topic/$tid")
+                                                if (rid != null) append("?reply=$rid")
+                                                if (hint != null) {
+                                                    append(if (rid != null) "&hint=$hint" else "?hint=$hint")
+                                                }
+                                            }
                                         )
                                     }
                                 },

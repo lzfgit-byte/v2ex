@@ -242,6 +242,8 @@ class ParserTest {
         assertEquals("2 小时前", notice.created)
         assertEquals("555", notice.once)
         assertTrue(notice.contentHtml!!.contains("Nice post"))
+        // 载荷纯文本（空白折叠）：进帖按文本匹配目标回复用
+        assertEquals("Nice post", notice.payloadText)
         val thankNotice = notices[1]
         // 感谢类通知锚点指向被感谢的回复：同样进帖定位
         assertEquals(1002L, thankNotice.topicId)
@@ -255,6 +257,8 @@ class ParserTest {
         val favNotice = notices[3]
         assertEquals(1004L, favNotice.topicId)
         assertEquals(null, favNotice.replyId)
+        // 收藏类无载荷：无纯文本
+        assertEquals(null, favNotice.payloadText)
     }
 
     @Test
