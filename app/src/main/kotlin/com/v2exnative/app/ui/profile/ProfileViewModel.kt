@@ -72,6 +72,26 @@ class ProfileViewModel(private val settingsRepository: SettingsRepository) : Vie
         }
     }
 
+    /** 下拉刷新进行中（指示器旋转） */
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+
+    /** 下拉刷新：重新探测登录态刷新用户资料/未读数/活跃度进度条，并刷新余额与今日签到状态 */
+    fun refresh() {
+        if (_refreshing.value) return
+        viewModelScope.launch {
+            _refreshing.value = true
+            try {
+                V2ex.client.resumeSession(force = true)
+                V2ex.client.refreshBalance()
+                _checkedIn.value =
+                    runCatching { V2ex.authRepository.isCheckedInToday() }.getOrDefault(false)
+            } finally {
+                _refreshing.value = false
+            }
+        }
+    }
+
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 

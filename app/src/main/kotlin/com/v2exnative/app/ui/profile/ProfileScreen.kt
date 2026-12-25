@@ -56,6 +56,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -101,6 +103,7 @@ import com.v2exnative.core.model.Profile
  * 通用入口：账号管理 / 检查更新 / 最近浏览 / 节点导航 / 网络审计；
  * 「更多」页（列表逐条）收敛低频入口：节点收藏（仅登录态）/ 社区排行 / 屏蔽规则 / 网络代理。
  * 登录态下长按用户卡头像弹出已登录账号下拉，点击列表项切换账号（切换中显示 loading）。
+ * 整页下拉刷新：重新探测登录态刷新用户资料/未读数/活跃度，并刷新余额与签到状态。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -126,6 +129,7 @@ fun ProfileScreen(
     val updateAvailable by viewModel.updateAvailable.collectAsState()
     val checkingUpdate by viewModel.checkingUpdate.collectAsState()
     val checkinActivity by viewModel.checkinActivity.collectAsState()
+    val refreshing by viewModel.refreshing.collectAsState()
     val context = LocalContext.current
     var confirmSignout by remember { mutableStateOf(false) }
 
@@ -229,10 +233,18 @@ fun ProfileScreen(
                 }
             }
         }
-        Column(
-            modifier =
-                Modifier.padding(padding).fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+        // 整页下拉刷新：用户卡与功能区同列滚动，下拉即重新探测登录态刷新相关数据
+        PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = viewModel::refresh,
+            modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
+            Column(
+                modifier =
+                    Modifier.fillMaxSize()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .verticalScroll(rememberScrollState()),
+            ) {
             val currentProfile = profile
             if (currentProfile == null) {
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -280,8 +292,6 @@ fun ProfileScreen(
                 Spacer(Modifier.height(8.dp))
             }
 
-            // 滚动区：仅下方功能区上下滚动，用户卡固定顶部
-            Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             // 图标菜单（登录态专属入口在前）：双列紧凑网格，单列长列表太空太长
             val menuItems =
                 buildList {
