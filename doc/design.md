@@ -97,6 +97,9 @@ V2EX HTML → Jsoup.parse(body, 最终URL) → handleHtml → Parser → model
   （每个 HTML 响应右侧栏解析刷新）。
 - 每屏一个 ViewModel + UiState data class + StateFlow；错误以文案上屏（服务器 problem 原文优先），统一经 `ErrorText.describe`：异常无消息时附加异常类名并记堆栈到 logcat，保证失败可解释。
 - 深链：`v2exnative://topic/{id}`、`member/{name}`、`node/{name}`、`search?q={词}`（兼容 `/t/`、`/go/` 路径形式）。
+- 「我的」页低频入口（节点收藏 / 社区排行 / 屏蔽规则）收敛进「更多」瓦片锚定的
+  DropdownMenu（与帖子页更多菜单同组件同样式）：点项跳转即收起、点外收起；
+  节点收藏项仅登录态显示（与收敛前瓦片可见性一致）。
 - 评论面板输入框（EditText）实例持在帖子页层级、面板只负责覆盖层附着/脱离：未发送文字
   （含内联图标与光标）跨开合不丢，发送成功才清空；头像 AsyncImage 统一挂默认占位图。
 - 首页板块成员与顺序以站点记事本 "--首页板块--" 条目为同步源（本机 home_tabs prefs 作缓存）：
