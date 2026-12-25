@@ -43,6 +43,8 @@ object V2ex {
     lateinit var draftStore: DraftStore
     lateinit var checkinStore: CheckinStore
         private set
+    lateinit var readingStore: ReadingStore
+        private set
     lateinit var notesRepository: NotesRepository
         private set
     lateinit var tagRepository: TagRepository
@@ -78,6 +80,7 @@ object V2ex {
             imgurUploadStore = ImgurUploadStore(appContext)
             draftStore = DraftStore(appContext)
             checkinStore = CheckinStore(appContext)
+            readingStore = ReadingStore(appContext)
             client =
                 V2exClient(
                     appContext,

@@ -124,7 +124,8 @@ fun HtmlText(
     var viewer by remember { mutableStateOf<ImageViewState?>(null) }
 
     val shown =
-        remember(renderedHtml, imageVersion) {
+        // 字号入 key：滑调字号重渲染，内联表情占位/图标随新字号缩放
+        remember(renderedHtml, imageVersion, fontSize) {
             runCatching {
                     HtmlRenderer.render(
                         context,
@@ -156,11 +157,6 @@ fun HtmlText(
         modifier = modifier,
         factory = { ctx ->
             TextView(ctx).apply {
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSize.value)
-                // 行距：每行额外加 lineSpacingDp 高度的前导（dp 转 px），疏排密排正文
-                if (lineSpacingDp > 0f) {
-                    setLineSpacing(ctx.resources.displayMetrics.density * lineSpacingDp, 1f)
-                }
                 if (textColor != Color.Unspecified) {
                     setTextColor(textColor.toAndroidColor())
                 }
@@ -169,6 +165,10 @@ fun HtmlText(
             }
         },
         update = { textView ->
+            // 字号与行距每次重组施加：设置弹窗滑调实时生效（factory 只建一次实例）
+            textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSize.value)
+            // 行距：每行额外加 lineSpacingDp 高度的前导（dp 转 px），疏排密排正文
+            textView.setLineSpacing(textView.resources.displayMetrics.density * lineSpacingDp, 1f)
             shown?.let {
                 textView.text = it
             }

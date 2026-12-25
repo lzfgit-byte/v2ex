@@ -68,6 +68,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -151,6 +152,8 @@ fun TopicDetailScreen(
     val state by viewModel.uiState.collectAsState()
     // 登录态（自帖判定：发帖人是自己时隐藏感谢按钮）：profileStore 随响应解析实时刷新
     val profile by V2ex.client.profileStore.profile.collectAsState()
+    // 正文/评论字号行距（更多菜单「字号行距」弹窗滑调，实时生效并持久化）
+    val reading by V2ex.readingStore.config.collectAsState()
     val context = LocalContext.current
     val listState = rememberLazyListState()
     var composing by remember { mutableStateOf(false) }
@@ -165,6 +168,8 @@ fun TopicDetailScreen(
     var confirmThank by remember { mutableStateOf(false) }
     // 回复气泡：回复行内按钮触发，展示被回复的那条回复（树父楼层）内容
     var parentBubble by remember { mutableStateOf<ReplyBubble?>(null) }
+    // 字号行距设置弹窗：更多菜单打开
+    var readingDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     // 评论面板打开时返回键先收起编辑面板（退出编辑），不直接退出帖子
@@ -392,6 +397,7 @@ fun TopicDetailScreen(
                                     topic = topic,
                                     menuExpanded = menuExpanded,
                                     onMenuToggle = { menuExpanded = !menuExpanded },
+                                    onReading = { menuExpanded = false; readingDialog = true },
                                     onNodeClick =
                                         topic.node?.let { node ->
                                             { navController.navigate("node/${node.name}") }
@@ -447,8 +453,8 @@ fun TopicDetailScreen(
                                 HtmlText(
                                     html = topic.parsedContent ?: topic.content,
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                    fontSize = 16.sp,
-                                    lineSpacingDp = 5f,
+                                    fontSize = reading.topicFontSize.sp,
+                                    lineSpacingDp = reading.topicLineSpacing.toFloat(),
                                     textColor = MaterialTheme.colorScheme.onSurface,
                                     onInternalLinkClick = { href ->
                                         handleInternalLink(href, navController, context)
@@ -536,6 +542,10 @@ fun TopicDetailScreen(
                             onInternalLinkClick = { href -> handleInternalLink(href, navController, context) },
                             onDismiss = { parentBubble = null },
                         )
+                    }
+
+                    if (readingDialog) {
+                        ReadingSettingsDialog(onDismiss = { readingDialog = false })
                     }
 
                     if (composing) {
@@ -629,6 +639,7 @@ private fun TopicHeader(
     showIgnore: Boolean,
     onEdit: (() -> Unit)? = null,
     onAppend: (() -> Unit)? = null,
+    onReading: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -704,6 +715,10 @@ private fun TopicHeader(
                 }
                 onEdit?.let { DropdownMenuItem(text = { Text("编辑") }, onClick = it) }
                 onAppend?.let { DropdownMenuItem(text = { Text("附言") }, onClick = it) }
+                DropdownMenuItem(
+                    text = { Text("字号行距") },
+                    onClick = onReading,
+                )
             }
         }
     }
@@ -712,6 +727,7 @@ private fun TopicHeader(
 
 @Composable
 private fun SupplementCard(supplement: Supplement, index: Int) {
+    val reading by V2ex.readingStore.config.collectAsState()
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
         Spacer(Modifier.height(6.dp))
@@ -730,8 +746,8 @@ private fun SupplementCard(supplement: Supplement, index: Int) {
         Spacer(Modifier.height(4.dp))
         HtmlText(
             html = supplement.parsedContent ?: supplement.content,
-            fontSize = 16.sp,
-            lineSpacingDp = 5f,
+            fontSize = reading.topicFontSize.sp,
+            lineSpacingDp = reading.topicLineSpacing.toFloat(),
             textColor = MaterialTheme.colorScheme.onSurface,
         )
     }
@@ -1243,6 +1259,7 @@ private fun ReplyItem(
     onShowParent: () -> Unit,
     onRowPosition: (Long, Rect?) -> Unit,
 ) {
+    val reading by V2ex.readingStore.config.collectAsState()
     val indent = (16 + depth.coerceAtMost(3) * 14).dp
     // 定位闪烁提示：primary 色背景脉冲三次渐隐（未读提醒跳转定位时）
     val pulseAlpha = remember { Animatable(0f) }
@@ -1336,8 +1353,8 @@ private fun ReplyItem(
             HtmlText(
                 html = reply.parsedContent ?: reply.content,
                 modifier = Modifier.padding(top = 6.dp),
-                fontSize = 16.sp,
-                lineSpacingDp = 5f,
+                fontSize = reading.replyFontSize.sp,
+                lineSpacingDp = reading.replyLineSpacing.toFloat(),
                 textColor = MaterialTheme.colorScheme.onSurface,
                 onInternalLinkClick = onInternalLinkClick,
             )
@@ -1487,6 +1504,7 @@ private fun ReplyParentBubble(
     onInternalLinkClick: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val reading by V2ex.readingStore.config.collectAsState()
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -1535,8 +1553,8 @@ private fun ReplyParentBubble(
                             HtmlText(
                                 html = target.parsedContent ?: target.content,
                                 modifier = Modifier.padding(top = 2.dp),
-                                fontSize = 16.sp,
-                                lineSpacingDp = 5f,
+                                fontSize = reading.replyFontSize.sp,
+                                lineSpacingDp = reading.replyLineSpacing.toFloat(),
                                 textColor = MaterialTheme.colorScheme.onSurface,
                                 onInternalLinkClick = onInternalLinkClick,
                             )
@@ -1568,3 +1586,111 @@ private fun ReplyParentBubble(
             }
         }
     }
+
+/**
+ * 字号行距设置弹窗：帖子正文与评论两类，字号（sp）与行距（每行额外前导 dp）各自滑调；
+ * 改动实时生效并持久化本地。
+ */
+@Composable
+private fun ReadingSettingsDialog(onDismiss: () -> Unit) {
+    val reading by V2ex.readingStore.config.collectAsState()
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier =
+                Modifier.fillMaxWidth(0.85f)
+                    .widthIn(max = 420.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "字号行距",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onDismiss) { Text("完成", fontSize = 14.sp) }
+            }
+            ReadingSliderSection(
+                title = "帖子正文",
+                fontValue = reading.topicFontSize,
+                spacingValue = reading.topicLineSpacing,
+                onFontChange = { V2ex.readingStore.setTopic(it, reading.topicLineSpacing) },
+                onSpacingChange = { V2ex.readingStore.setTopic(reading.topicFontSize, it) },
+            )
+            ReadingSliderSection(
+                title = "评论",
+                fontValue = reading.replyFontSize,
+                spacingValue = reading.replyLineSpacing,
+                onFontChange = { V2ex.readingStore.setReply(it, reading.replyLineSpacing) },
+                onSpacingChange = { V2ex.readingStore.setReply(reading.replyFontSize, it) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReadingSliderSection(
+    title: String,
+    fontValue: Int,
+    spacingValue: Int,
+    onFontChange: (Int) -> Unit,
+    onSpacingChange: (Int) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        Text(
+            text = title,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        ReadingSliderRow(
+            label = "字号",
+            valueText = "${fontValue}sp",
+            value = fontValue,
+            from = 12f,
+            to = 22f,
+            onChange = onFontChange,
+        )
+        ReadingSliderRow(
+            label = "行距",
+            valueText = "${spacingValue}dp",
+            value = spacingValue,
+            from = 0f,
+            to = 12f,
+            onChange = onSpacingChange,
+        )
+    }
+}
+
+/** 单条滑杆行：标签行展示名称与当前值，下方滑杆整数档位；点按或拖动调节 */
+@Composable
+private fun ReadingSliderRow(
+    label: String,
+    valueText: String,
+    value: Int,
+    from: Float,
+    to: Float,
+    onChange: (Int) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(text = label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = valueText,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onChange(it.toInt()) },
+            valueRange = from..to,
+            steps = (to - from).toInt() - 1,
+        )
+    }
+}
