@@ -4,6 +4,21 @@
 
 ---
 
+### 2026-12-25 11:58 · `1d5fb63` chore: 版本号递增 0.1.68-beta3/code 75, release 包推送下载目录
+
+- versionCode 74→75、versionName 0.1.68-beta2→0.1.68-beta3（第三个 beta 测试包）；重打
+  `v2ex-native-v0.1.68-beta3-release.apk`（约 12 MB）；推送平板 `/sdcard/Download/` 与 PC
+  下载目录，移除旧包。
+
+### 2026-12-25 11:58 · `8159895` feat: 间距设置拆分行间距与字间距（正文/评论独立）
+
+- 「字号行距」弹窗每类由字号/行距两条滑杆改为三条：字号（12–22sp）、行间距（每行额外前导
+  0–12dp）、字间距（字符间跟踪 0–2sp、0.1sp 档）；帖子正文与评论各自独立、实时生效并持久化
+  （ReadingStore 增两类字间距字段）。
+- HtmlText 新增 letterSpacing 参数，经 TextView setLetterSpacing 每次重组施加；0 为默认不跟踪。
+- 真机验证：字间距 1.0sp 时正文与评论字距明显拉宽；单变量调节不串扰行间距/字号；复位 0.0sp
+  回默认形态。
+
 ### 2026-12-25 11:54 · `6e44a18` chore: 版本号递增 0.1.68-beta2/code 74, release 包推送下载目录
 
 - versionCode 73→74、versionName 0.1.68-beta1→0.1.68-beta2（第二个 beta 测试包）；重打
