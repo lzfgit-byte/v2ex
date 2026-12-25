@@ -4,6 +4,19 @@
 
 ---
 
+### 2026-12-25 11:41 · `35673f3` chore: 版本号递增 0.1.68-beta1/code 73, release 包推送下载目录
+
+- versionCode 72→73、versionName 0.1.67→0.1.68-beta1（新正式号首个 beta 测试包）；重打
+  `v2ex-native-v0.1.68-beta1-release.apk`（约 12 MB）；推送平板 `/sdcard/Download/` 与 PC
+  下载目录，移除旧包。
+
+### 2026-12-25 11:41 · `38c81e2` fix: 帖子正文与回复字号调大至 16sp 并增加行距疏排
+
+- 现象：帖子正文与回复 14sp 字偏小、行距偏密，长正文阅读拥挤。
+- 修复：正文/附言/回复/回复气泡字号统一调至 16sp；HtmlText 新增 lineSpacingDp 行距参数，
+  TextView setLineSpacing 每行额外加 5dp 前导（dp 转 px）疏排；内联表情随字号等比放大保持比例。
+- 真机验证：话题 1036948 正文与各回复字号增大、行距明显疏开，无溢出错位。
+
 ### 2026-12-24 19:21 · `8b8a388` chore: 版本号定稿 0.1.67/code 72, release 包推送下载目录
 
 - versionCode 71→72、versionName 0.1.67-beta1→0.1.67（定稿首个正式号）；重打
