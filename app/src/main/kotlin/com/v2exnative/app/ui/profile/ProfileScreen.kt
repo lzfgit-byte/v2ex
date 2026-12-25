@@ -3,6 +3,7 @@ package com.v2exnative.app.ui.profile
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.BrightnessMedium
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Drafts
 import androidx.compose.material.icons.filled.Image
@@ -43,6 +45,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -64,6 +68,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -86,6 +91,7 @@ import com.v2exnative.app.ui.common.RedDot
 import com.v2exnative.app.ui.common.UnreadRed
 import com.v2exnative.app.ui.common.openExternal
 import com.v2exnative.app.ui.common.vmFactory
+import com.v2exnative.core.data.net.AccountStore
 import com.v2exnative.core.model.ActivityBar
 import com.v2exnative.core.model.Profile
 
@@ -94,6 +100,7 @@ import com.v2exnative.core.model.Profile
  * 登录态入口：主题收藏 / 特别关注 / 未读提醒（带未读红点与计数）；
  * 通用入口：账号管理 / 检查更新 / 最近浏览 / 节点导航 / 网络审计；
  * 「更多」页（列表逐条）收敛低频入口：节点收藏（仅登录态）/ 社区排行 / 屏蔽规则 / 网络代理。
+ * 登录态下长按用户卡头像弹出已登录账号下拉，点击列表项切换账号（切换中显示 loading）。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -105,6 +112,8 @@ fun ProfileScreen(
 ) {
     val profile by viewModel.profile.collectAsState()
     val accounts by viewModel.accounts.collectAsState()
+    val activeUsername by viewModel.activeUsername.collectAsState()
+    val switchingUsername by viewModel.switchingUsername.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
     val checkingIn by viewModel.checkingIn.collectAsState()
     val checkedIn by viewModel.checkedIn.collectAsState()
@@ -263,6 +272,10 @@ fun ProfileScreen(
                     themeMode = themeMode,
                     onThemeModeChange = viewModel::setThemeMode,
                     activity = checkinActivity,
+                    accounts = accounts,
+                    activeUsername = activeUsername,
+                    switchingUsername = switchingUsername,
+                    onSwitchAccount = viewModel::switchTo,
                 )
                 Spacer(Modifier.height(8.dp))
             }
@@ -389,7 +402,7 @@ private fun SlimTopBar() {
     }
 }
 
-/** 用户信息卡：头像 + 用户名/格言 + 「个人主页 ›」链接 + 余额 + 侧栏活跃度进度条 */
+/** 用户信息卡：头像（长按弹出账号切换下拉）+ 用户名/格言 + 「个人主页 ›」链接 + 余额 + 侧栏活跃度进度条 */
 @Composable
 private fun ProfileCard(
     profile: Profile,
@@ -401,7 +414,14 @@ private fun ProfileCard(
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
     activity: ActivityBar?,
+    accounts: List<AccountStore.Account>,
+    activeUsername: String?,
+    switchingUsername: String?,
+    onSwitchAccount: (String) -> Unit,
 ) {
+    // 长按头像弹开的账号切换下拉（仅登录态可见）
+    var accountMenuExpanded by remember { mutableStateOf(false) }
+
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier =
@@ -409,13 +429,78 @@ private fun ProfileCard(
                     .padding(PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 6.dp))
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AsyncImage(
-                    model = profile.avatar,
-                    contentDescription = profile.username,
-                    placeholder = painterResource(R.drawable.ic_avatar_placeholder),
-                    error = painterResource(R.drawable.ic_avatar_placeholder),
-                    modifier = Modifier.size(40.dp).clip(CircleShape),
-                )
+                // 长按头像弹出已登录账号下拉：点击列表项切换账号（切换中显示 loading）
+                Box(
+                    modifier =
+                        Modifier.size(40.dp)
+                            .clip(CircleShape)
+                            .pointerInput(Unit) {
+                                detectTapGestures(onLongPress = { accountMenuExpanded = true })
+                            },
+                ) {
+                    AsyncImage(
+                        model = profile.avatar,
+                        contentDescription = profile.username,
+                        placeholder = painterResource(R.drawable.ic_avatar_placeholder),
+                        error = painterResource(R.drawable.ic_avatar_placeholder),
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    DropdownMenu(
+                        expanded = accountMenuExpanded,
+                        onDismissRequest = { accountMenuExpanded = false },
+                    ) {
+                        accounts.forEach { account ->
+                            val isCurrent = account.username == activeUsername
+                            val switching = switchingUsername == account.username
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = account.username,
+                                        fontSize = 15.sp,
+                                        fontWeight =
+                                            if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
+                                onClick = {
+                                    accountMenuExpanded = false
+                                    onSwitchAccount(account.username)
+                                },
+                                enabled = switchingUsername == null,
+                                leadingIcon = {
+                                    AsyncImage(
+                                        model = account.avatarUrl,
+                                        contentDescription = null,
+                                        placeholder = painterResource(
+                                            R.drawable.ic_avatar_placeholder
+                                        ),
+                                        error = painterResource(R.drawable.ic_avatar_placeholder),
+                                        modifier = Modifier.size(24.dp).clip(CircleShape),
+                                    )
+                                },
+                                trailingIcon = {
+                                    when {
+                                        switching ->
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(16.dp),
+                                                strokeWidth = 2.dp,
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                        isCurrent ->
+                                            Icon(
+                                                Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(

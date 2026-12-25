@@ -37,6 +37,13 @@ class ProfileViewModel(private val settingsRepository: SettingsRepository) : Vie
     /** 已保存的多账号列表（账号管理页与未登录切换入口用） */
     val accounts: StateFlow<List<AccountStore.Account>> = V2ex.accountStore.accounts
 
+    /** 当前账号用户名（退出登录后为 null：条目保留、无当前账号） */
+    val activeUsername: StateFlow<String?> = V2ex.authRepository.activeUsername
+
+    /** 切换中的用户名（下拉项显示 loading）；null 未在切换 */
+    private val _switchingUsername = MutableStateFlow<String?>(null)
+    val switchingUsername: StateFlow<String?> = _switchingUsername.asStateFlow()
+
     /** 未读通知数（右侧栏解析） */
     val notificationCount: StateFlow<Int> =
         V2ex.client.profileStore.profile
@@ -95,6 +102,24 @@ class ProfileViewModel(private val settingsRepository: SettingsRepository) : Vie
                 _message.value = "已退出登录"
             } catch (error: Exception) {
                 _message.value = ErrorText.describe(error, "退出登录失败")
+            }
+        }
+    }
+
+    /** 切换账号（头像长按下拉入口）：整体换回目标账号 cookie 快照并重新探测登录态；
+     *  成功后按账号重拉用户标签与首页板块配置（与账号管理页行为一致） */
+    fun switchTo(username: String) {
+        if (_switchingUsername.value != null || username == activeUsername.value) return
+        viewModelScope.launch {
+            _switchingUsername.value = username
+            val logged = runCatching { V2ex.authRepository.switchAccount(username) }.getOrDefault(false)
+            _switchingUsername.value = null
+            if (logged) {
+                viewModelScope.launch { runCatching { V2ex.tagRepository.refresh() } }
+                viewModelScope.launch { runCatching { V2ex.homeTabsStore.refreshFromNotes() } }
+                _message.value = "已切换到 $username"
+            } else {
+                _message.value = "登录态已失效，请重新登录"
             }
         }
     }
