@@ -8,7 +8,7 @@
 
 - versionCode 80→81、versionName 0.1.69-beta4→0.1.69（新正式号首次定稿）；重打
   `v2ex-native-v0.1.69-release.apk`（约 12 MB）；推送平板 `/sdcard/Download/` 与 PC
-  下载目录，移除旧包。
+  下载目录，移除旧包；应用户要求发布 GitHub Release `v0.1.69`（上传 APK）。
 
 ### 2026-12-25 19:01 · `a5bb2d3` chore: 版本号递增 0.1.69-beta4/code 80, release 包推送下载目录
 
