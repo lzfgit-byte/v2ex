@@ -43,8 +43,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -94,8 +92,8 @@ import com.v2exnative.core.model.Profile
 /**
  * 「我的」页（对齐 V2Fun Profile）：用户信息卡 + 图标菜单列表。
  * 登录态入口：主题收藏 / 特别关注 / 未读提醒（带未读红点与计数）；
- * 通用入口：账号管理 / 检查更新 / 最近浏览 / 节点导航 / 网络代理 / 网络审计；
- * 「更多」下拉菜单收敛低频入口：节点收藏（仅登录态）/ 社区排行 / 屏蔽规则。
+ * 通用入口：账号管理 / 检查更新 / 最近浏览 / 节点导航 / 网络审计；
+ * 「更多」页（列表逐条）收敛低频入口：节点收藏（仅登录态）/ 社区排行 / 屏蔽规则 / 网络代理。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -121,8 +119,6 @@ fun ProfileScreen(
     val checkinActivity by viewModel.checkinActivity.collectAsState()
     val context = LocalContext.current
     var confirmSignout by remember { mutableStateOf(false) }
-    // 「更多」下拉菜单展开态（锚定瓦片、点外收起，与帖子页更多菜单同组件同样式）
-    var moreMenuExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(message) {
         val text = message ?: return@LaunchedEffect
@@ -298,44 +294,9 @@ fun ProfileScreen(
                     add(MenuSpec(Icons.Default.EditNote, "记事本", null, "notes"))
                     add(MenuSpec(Icons.Default.Drafts, "草稿", null, "drafts"))
                     add(MenuSpec(Icons.Default.Image, "图片上传记录", null, "imgurUploads"))
-                    add(MenuSpec(Icons.Default.Public, "网络代理", null, "proxy"))
                     add(MenuSpec(Icons.Default.Analytics, "网络审计", null, "audit"))
-                    // 低频入口收敛进「更多」下拉菜单；节点收藏仅登录态可见（与收敛前瓦片可见性一致）
-                    add(
-                        MenuSpec(
-                            Icons.Default.MoreHoriz,
-                            "更多",
-                            null,
-                            null,
-                            menuExpanded = moreMenuExpanded,
-                            onMenuToggle = { moreMenuExpanded = !moreMenuExpanded },
-                            menuContent = {
-                                if (currentProfile != null) {
-                                    DropdownMenuItem(
-                                        text = { Text("节点收藏") },
-                                        onClick = {
-                                            moreMenuExpanded = false
-                                            navController.navigate("myNodes")
-                                        },
-                                    )
-                                }
-                                DropdownMenuItem(
-                                    text = { Text("社区排行") },
-                                    onClick = {
-                                        moreMenuExpanded = false
-                                        navController.navigate("rank")
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("屏蔽规则") },
-                                    onClick = {
-                                        moreMenuExpanded = false
-                                        navController.navigate("blocks")
-                                    },
-                                )
-                            },
-                        )
-                    )
+                    // 低频入口收敛进「更多」页（列表逐条展示）
+                    add(MenuSpec(Icons.Default.MoreHoriz, "更多", null, "more"))
                 }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 menuItems.chunked(2).forEach { pair ->
@@ -591,75 +552,60 @@ private data class MenuSpec(
     val dot: Boolean = false,
     /** 进行中（如手动检查更新）：图标位显示 loading 并禁止重复点击 */
     val checking: Boolean = false,
-    /** 「更多」入口：下拉菜单展开态与切换回调（menuContent 非空时锚定瓦片渲染 DropdownMenu） */
-    val menuExpanded: Boolean = false,
-    val onMenuToggle: (() -> Unit)? = null,
-    val menuContent: (@Composable () -> Unit)? = null,
 )
 
-/** 菜单瓦片：双列紧凑样式（base200 底、12dp 圆角、48dp 高），图标 + 标题居中；未读红点 + 计数、仅红点标识、检查中 loading；menuContent 非空时锚定瓦片下拉菜单（「更多」） */
+/** 菜单瓦片：双列紧凑样式（base200 底、12dp 圆角、48dp 高），图标 + 标题居中；未读红点 + 计数、仅红点标识、检查中 loading */
 @Composable
 private fun RowScope.MenuTile(spec: MenuSpec, onClick: () -> Unit) {
-    Box(modifier = Modifier.weight(1f)) {
-        Row(
-            modifier =
-                Modifier.fillMaxWidth()
-                    .height(48.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable(enabled = !spec.checking, onClick = spec.onMenuToggle ?: onClick),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            if (spec.checking) {
-                // 手动检查更新进行中：图标位换 loading 指示器
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            } else {
-                Icon(
-                    imageVector = spec.icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = spec.title,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
+    Row(
+        modifier =
+            Modifier.weight(1f)
+                .height(48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable(enabled = !spec.checking, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        if (spec.checking) {
+            // 手动检查更新进行中：图标位换 loading 指示器
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                strokeWidth = 2.dp,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
-            val badge = spec.badge
-            if (badge != null && badge > 0) {
-                Spacer(Modifier.width(4.dp))
-                RedDot()
-                Spacer(Modifier.width(2.dp))
-                Text(
-                    text = badge.toString(),
-                    fontSize = 12.sp,
-                    color = UnreadRed,
-                    fontWeight = FontWeight.Medium,
-                )
-            } else if (spec.dot) {
-                // 有新版本红点标识（无计数）
-                Spacer(Modifier.width(4.dp))
-                RedDot()
-            }
+        } else {
+            Icon(
+                imageVector = spec.icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(20.dp),
+            )
         }
-        spec.menuContent?.let { content ->
-            // 「更多」下拉菜单：锚定瓦片、点外收起（与帖子页更多菜单同组件同样式）
-            DropdownMenu(
-                expanded = spec.menuExpanded,
-                onDismissRequest = { spec.onMenuToggle?.invoke() },
-            ) {
-                content()
-            }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = spec.title,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        val badge = spec.badge
+        if (badge != null && badge > 0) {
+            Spacer(Modifier.width(4.dp))
+            RedDot()
+            Spacer(Modifier.width(2.dp))
+            Text(
+                text = badge.toString(),
+                fontSize = 12.sp,
+                color = UnreadRed,
+                fontWeight = FontWeight.Medium,
+            )
+        } else if (spec.dot) {
+            // 有新版本红点标识（无计数）
+            Spacer(Modifier.width(4.dp))
+            RedDot()
         }
     }
 }

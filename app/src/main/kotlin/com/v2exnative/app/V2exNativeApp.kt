@@ -58,6 +58,7 @@ import com.v2exnative.app.ui.home.HomeScreen
 import com.v2exnative.app.ui.hometabs.SortTabsScreen
 import com.v2exnative.app.ui.login.LoginScreen
 import com.v2exnative.app.ui.member.MemberScreen
+import com.v2exnative.app.ui.more.MoreScreen
 import com.v2exnative.app.ui.mynodes.MyNodesScreen
 import com.v2exnative.app.ui.myfollowing.MyFollowingScreen
 import com.v2exnative.app.ui.mytopics.MyTopicsScreen
@@ -327,6 +328,7 @@ fun V2exNativeApp(settingsRepository: SettingsRepository) {
             composable("accounts") { AccountScreen(navController) }
             composable("recentTopics") { RecentTopicsScreen(navController) }
             composable("navNodes") { NavNodesScreen(navController) }
+            composable("more") { MoreScreen(navController) }
             composable("login") { LoginScreen(navController) }
         }
     }
