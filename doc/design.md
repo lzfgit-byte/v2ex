@@ -68,7 +68,8 @@ V2EX HTML → Jsoup.parse(body, 最终URL) → handleHtml → Parser → model
 - **多账号管理**：账号列表（`AccountStore`，`accounts` prefs）存每账号的 cookie 快照
   （`PersistentCookieJar` 导出，同 `v2ex_cookies` 格式）与会话主机、头像、最近活跃时间；
   登录成功/会话恢复记入并标当前账号，切换账号 = 整体换回目标快照进 CookieJar 并
-  `resumeSession(force)` 强制重新探测；退出登录保留条目、清当前标记，移除账号仅删本机
+  `resumeSession(force)` 强制重新探测（入口：账号管理页点行、以及「我的」页长按用户卡
+  头像下拉点选，共用同一 `switchAccount` 逻辑）；退出登录保留条目、清当前标记，移除账号仅删本机
   记录（不注销服务端会话）。登录态不存密码，仅存 Cookie。
 
 ### 4.3 代理
