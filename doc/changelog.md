@@ -4,6 +4,12 @@
 
 ---
 
+### 2026-12-25 19:18 · `23c6d6a` chore: 版本号定稿 0.1.70/code 83, release 包推送下载目录
+
+- versionCode 82→83、versionName 0.1.70-beta1→0.1.70（新正式号首次定稿）；重打
+  `v2ex-native-v0.1.70-release.apk`（约 12 MB）；推送平板 `/sdcard/Download/` 与 PC
+  下载目录，移除旧包。
+
 ### 2026-12-25 19:10 · `24fce80` chore: 版本号递增 0.1.70-beta1/code 82, release 包推送下载目录
 
 - versionCode 81→82、versionName 0.1.69→0.1.70-beta1（新正式号后的首个 beta 测试包）；重打
