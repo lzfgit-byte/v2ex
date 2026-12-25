@@ -103,6 +103,7 @@ fun HtmlText(
     modifier: Modifier = Modifier,
     fontSize: TextUnit = 14.sp,
     lineSpacingDp: Float = 0f,
+    letterSpacing: Float = 0f,
     textColor: Color = Color.Unspecified,
     linkColor: Color = MaterialTheme.colorScheme.primary,
     onInternalLinkClick: ((String) -> Unit)? = null,
@@ -169,6 +170,8 @@ fun HtmlText(
             textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSize.value)
             // 行距：每行额外加 lineSpacingDp 高度的前导（dp 转 px），疏排密排正文
             textView.setLineSpacing(textView.resources.displayMetrics.density * lineSpacingDp, 1f)
+            // 字间距：字符间跟踪（sp），0 为默认不跟踪
+            textView.setLetterSpacing(letterSpacing)
             shown?.let {
                 textView.text = it
             }

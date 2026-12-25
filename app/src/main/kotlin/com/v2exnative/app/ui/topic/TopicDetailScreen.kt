@@ -134,6 +134,7 @@ import java.util.Base64
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.min
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -455,6 +456,7 @@ fun TopicDetailScreen(
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                     fontSize = reading.topicFontSize.sp,
                                     lineSpacingDp = reading.topicLineSpacing.toFloat(),
+                                    letterSpacing = reading.topicLetterSpacing,
                                     textColor = MaterialTheme.colorScheme.onSurface,
                                     onInternalLinkClick = { href ->
                                         handleInternalLink(href, navController, context)
@@ -748,6 +750,7 @@ private fun SupplementCard(supplement: Supplement, index: Int) {
             html = supplement.parsedContent ?: supplement.content,
             fontSize = reading.topicFontSize.sp,
             lineSpacingDp = reading.topicLineSpacing.toFloat(),
+            letterSpacing = reading.topicLetterSpacing,
             textColor = MaterialTheme.colorScheme.onSurface,
         )
     }
@@ -1355,6 +1358,7 @@ private fun ReplyItem(
                 modifier = Modifier.padding(top = 6.dp),
                 fontSize = reading.replyFontSize.sp,
                 lineSpacingDp = reading.replyLineSpacing.toFloat(),
+                letterSpacing = reading.replyLetterSpacing,
                 textColor = MaterialTheme.colorScheme.onSurface,
                 onInternalLinkClick = onInternalLinkClick,
             )
@@ -1555,6 +1559,7 @@ private fun ReplyParentBubble(
                                 modifier = Modifier.padding(top = 2.dp),
                                 fontSize = reading.replyFontSize.sp,
                                 lineSpacingDp = reading.replyLineSpacing.toFloat(),
+                                letterSpacing = reading.replyLetterSpacing,
                                 textColor = MaterialTheme.colorScheme.onSurface,
                                 onInternalLinkClick = onInternalLinkClick,
                             )
@@ -1617,15 +1622,31 @@ private fun ReadingSettingsDialog(onDismiss: () -> Unit) {
                 title = "帖子正文",
                 fontValue = reading.topicFontSize,
                 spacingValue = reading.topicLineSpacing,
-                onFontChange = { V2ex.readingStore.setTopic(it, reading.topicLineSpacing) },
-                onSpacingChange = { V2ex.readingStore.setTopic(reading.topicFontSize, it) },
+                letterValue = reading.topicLetterSpacing,
+                onFontChange = {
+                    V2ex.readingStore.setTopic(it, reading.topicLineSpacing, reading.topicLetterSpacing)
+                },
+                onSpacingChange = {
+                    V2ex.readingStore.setTopic(reading.topicFontSize, it, reading.topicLetterSpacing)
+                },
+                onLetterChange = {
+                    V2ex.readingStore.setTopic(reading.topicFontSize, reading.topicLineSpacing, it)
+                },
             )
             ReadingSliderSection(
                 title = "评论",
                 fontValue = reading.replyFontSize,
                 spacingValue = reading.replyLineSpacing,
-                onFontChange = { V2ex.readingStore.setReply(it, reading.replyLineSpacing) },
-                onSpacingChange = { V2ex.readingStore.setReply(reading.replyFontSize, it) },
+                letterValue = reading.replyLetterSpacing,
+                onFontChange = {
+                    V2ex.readingStore.setReply(it, reading.replyLineSpacing, reading.replyLetterSpacing)
+                },
+                onSpacingChange = {
+                    V2ex.readingStore.setReply(reading.replyFontSize, it, reading.replyLetterSpacing)
+                },
+                onLetterChange = {
+                    V2ex.readingStore.setReply(reading.replyFontSize, reading.replyLineSpacing, it)
+                },
             )
         }
     }
@@ -1636,8 +1657,10 @@ private fun ReadingSliderSection(
     title: String,
     fontValue: Int,
     spacingValue: Int,
+    letterValue: Float,
     onFontChange: (Int) -> Unit,
     onSpacingChange: (Int) -> Unit,
+    onLetterChange: (Float) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Text(
@@ -1649,18 +1672,29 @@ private fun ReadingSliderSection(
         ReadingSliderRow(
             label = "字号",
             valueText = "${fontValue}sp",
-            value = fontValue,
+            value = fontValue.toFloat(),
             from = 12f,
             to = 22f,
-            onChange = onFontChange,
+            steps = 9,
+            onChange = { onFontChange(it.toInt()) },
         )
         ReadingSliderRow(
-            label = "行距",
+            label = "行间距",
             valueText = "${spacingValue}dp",
-            value = spacingValue,
+            value = spacingValue.toFloat(),
             from = 0f,
             to = 12f,
-            onChange = onSpacingChange,
+            steps = 11,
+            onChange = { onSpacingChange(it.toInt()) },
+        )
+        ReadingSliderRow(
+            label = "字间距",
+            valueText = "${"%.1f".format(letterValue)}sp",
+            value = letterValue,
+            from = 0f,
+            to = 2f,
+            steps = 19,
+            onChange = { onLetterChange((it * 10).roundToInt() / 10f) },
         )
     }
 }
@@ -1670,10 +1704,11 @@ private fun ReadingSliderSection(
 private fun ReadingSliderRow(
     label: String,
     valueText: String,
-    value: Int,
+    value: Float,
     from: Float,
     to: Float,
-    onChange: (Int) -> Unit,
+    steps: Int,
+    onChange: (Float) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1687,10 +1722,10 @@ private fun ReadingSliderRow(
             )
         }
         Slider(
-            value = value.toFloat(),
-            onValueChange = { onChange(it.toInt()) },
+            value = value,
+            onValueChange = onChange,
             valueRange = from..to,
-            steps = (to - from).toInt() - 1,
+            steps = steps,
         )
     }
 }
