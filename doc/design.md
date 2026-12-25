@@ -16,7 +16,7 @@
 │   ├── parse     TopicParser / ReplyParser / MemberParser / ContentParser / NotificationParser / RankParser
 │   └── repo      Auth / Topic / Search(SOV2EX) / Node / Member / Notification / Rank 仓储
 └── app           Compose UI 壳层
-    ├── ui        home / topic / write / search / node / member / notification / rank / block / proxy / login / profile
+    ├── ui        home / topic / write / search / node / member / notification / rank / block / proxy / login / profile / accounts
     ├── settings  主题模式等本地设置
     └── theme     浅色/深色主题
 ```
@@ -65,6 +65,11 @@ V2EX HTML → Jsoup.parse(body, 最终URL) → handleHtml → Parser → model
 - 登录重定向链会在默认主机 www 下发会话 cookie，因此会话主机**自适应确认**：先试 www 首页，www 匿名才退回「/signin 302 边缘节点」探测并固定主机；冷启动 `resumeSession()` 同方式恢复。
 - Cookie 持久化格式带版本前缀（当前 `v2`，值 Base64 编码）；格式变化时升前缀并整体丢弃旧数据。
 - CookieJar 按主机/父域匹配返回，域级 cookie（`.v2ex.com` 的 A2/A2O）随请求发送。
+- **多账号管理**：账号列表（`AccountStore`，`accounts` prefs）存每账号的 cookie 快照
+  （`PersistentCookieJar` 导出，同 `v2ex_cookies` 格式）与会话主机、头像、最近活跃时间；
+  登录成功/会话恢复记入并标当前账号，切换账号 = 整体换回目标快照进 CookieJar 并
+  `resumeSession(force)` 强制重新探测；退出登录保留条目、清当前标记，移除账号仅删本机
+  记录（不注销服务端会话）。登录态不存密码，仅存 Cookie。
 
 ### 4.3 代理
 
@@ -116,8 +121,9 @@ V2EX HTML → Jsoup.parse(body, 最终URL) → handleHtml → Parser → model
 2. `POST /signin` 发往文档所在主机，带完整表单体（重定向不丢 body）。
 3. 响应含 `#otp_code` → 进入 2FA 步骤；`POST /2fa` 提交验证码，同样发往下发会话的主机。
 4. 登录成功（页面含 signout 标记）→ `adoptSessionHost()`：先探 www 首页确认会话，www 已登录用默认主机；否则探登录主机并固定。
-5. Cookie 持久化落盘；冷启动由 `resumeSession()` 恢复登录态。
-6. 退出登录：清空 cookie、会话主机与本机登录态。
+5. Cookie 持久化落盘；冷启动由 `resumeSession()` 恢复登录态；登录成功/恢复后会话
+   cookie 快照记入多账号列表（`accounts` prefs）并标为当前账号。
+6. 退出登录：清空 cookie、会话主机与本机登录态（账号条目保留、当前标记清除）。
 
 ## 6. 已知限制与 backlog
 
