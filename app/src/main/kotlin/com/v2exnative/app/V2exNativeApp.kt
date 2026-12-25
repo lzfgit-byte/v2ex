@@ -49,6 +49,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.v2exnative.app.settings.SettingsRepository
+import com.v2exnative.app.ui.accounts.AccountScreen
 import com.v2exnative.app.ui.audit.AuditDetailScreen
 import com.v2exnative.app.ui.audit.AuditScreen
 import com.v2exnative.app.ui.common.NavHostHolder
@@ -323,6 +324,7 @@ fun V2exNativeApp(settingsRepository: SettingsRepository) {
             composable("myNodes") { MyNodesScreen(navController) }
             composable("myTopics") { MyTopicsScreen(navController) }
             composable("myFollowing") { MyFollowingScreen(navController) }
+            composable("accounts") { AccountScreen(navController) }
             composable("recentTopics") { RecentTopicsScreen(navController) }
             composable("navNodes") { NavNodesScreen(navController) }
             composable("login") { LoginScreen(navController) }

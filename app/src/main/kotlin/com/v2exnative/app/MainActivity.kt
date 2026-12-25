@@ -42,6 +42,8 @@ class MainActivity : ComponentActivity() {
             V2ex.client.resumeSession()
             // 登录态恢复同样拉取用户标签（标签仅登录/恢复时拉取、增删写回成功后再同步）
             if (V2ex.client.profileStore.profile.value != null) {
+                // 会话同步记入多账号列表并标为当前账号（老版本单会话首次升级即迁移、刷新 cookie 快照）
+                V2ex.authRepository.captureAccount()
                 runCatching { V2ex.tagRepository.refresh() }
                 // 登录态恢复同样拉取首页板块配置（板块经记事本条目多设备同步）
                 runCatching { V2ex.homeTabsStore.refreshFromNotes() }

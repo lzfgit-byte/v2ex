@@ -58,6 +58,22 @@ class PersistentCookieJar(context: Context) : CookieJar {
         prefs.edit().clear().apply()
     }
 
+    /** 导出当前 cookie 集为快照 blob（每行一个 cookie、字段竖线分隔、值 Base64 编码）：多账号存储用 */
+    fun snapshot(): String =
+        store.values.flatMap { map -> map.values.map(::serialize) }.joinToString("\n")
+
+    /** 从快照 blob 恢复 cookie 集（整体替换旧集合）并持久化：多账号切换用 */
+    fun restore(blob: String) {
+        store.clear()
+        for (line in blob.split("\n")) {
+            if (line.isEmpty()) continue
+            val cookie = deserialize(line) ?: continue
+            val host = cookie.domain.removePrefix(".")
+            store.getOrPut(host) { ConcurrentHashMap() }[cookie.name] = cookie
+        }
+        persist()
+    }
+
     private fun load() {
         val serialized = prefs.getString("cookies", "").orEmpty()
         if (serialized.isEmpty()) return

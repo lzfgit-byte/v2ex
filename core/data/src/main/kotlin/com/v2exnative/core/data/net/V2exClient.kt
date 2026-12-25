@@ -85,9 +85,10 @@ class V2exClient(
      * 重启后恢复登录态。实测 V2EX 登录重定向链会在默认主机 www 也下发会话 cookie，
      * 因此先直接试 www 首页（会话在 www 即登录，无需固定主机）；www 匿名时再退回到
      * 「/signin 302 边缘节点」的老探测路径（会话只存在于边缘主机的极端情况）。
+     * force：多账号切换后强制重新探测（进程内只探测一次的幂等保护跳过）。
      */
-    suspend fun resumeSession() {
-        if (resumeAttempted) return
+    suspend fun resumeSession(force: Boolean = false) {
+        if (resumeAttempted && !force) return
         resumeAttempted = true
         // 代理链路偶发瞬断（连接 000），重试一次避免误判为会话失效
         repeat(2) { attempt ->

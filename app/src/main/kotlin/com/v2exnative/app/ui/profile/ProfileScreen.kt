@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.SystemUpdate
@@ -93,7 +94,7 @@ import com.v2exnative.core.model.Profile
 /**
  * 「我的」页（对齐 V2Fun Profile）：用户信息卡 + 图标菜单列表。
  * 登录态入口：节点收藏 / 主题收藏 / 特别关注 / 未读提醒（带未读红点与计数）；
- * 通用入口：检查更新 / 最近浏览 / 节点导航 / 社区排行 / 屏蔽规则 / 网络代理 / 网络审计。
+ * 通用入口：账号管理 / 检查更新 / 最近浏览 / 节点导航 / 社区排行 / 屏蔽规则 / 网络代理 / 网络审计。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -104,6 +105,7 @@ fun ProfileScreen(
         viewModel(factory = vmFactory { ProfileViewModel(settingsRepository) }),
 ) {
     val profile by viewModel.profile.collectAsState()
+    val accounts by viewModel.accounts.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
     val checkingIn by viewModel.checkingIn.collectAsState()
     val checkedIn by viewModel.checkedIn.collectAsState()
@@ -240,6 +242,12 @@ fun ProfileScreen(
                         Button(onClick = { navController.navigate("login") }) {
                             Text("登录")
                         }
+                        // 已保存账号时提供切换入口（免重输密码换回账号）
+                        if (accounts.isNotEmpty()) {
+                            TextButton(onClick = { navController.navigate("accounts") }) {
+                                Text("账号管理")
+                            }
+                        }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -271,6 +279,7 @@ fun ProfileScreen(
                         add(MenuSpec(Icons.Default.FavoriteBorder, "特别关注", null, "myFollowing"))
                         add(MenuSpec(Icons.Default.Notifications, "未读提醒", currentProfile.myNotification, "notifications"))
                     }
+                    add(MenuSpec(Icons.Default.People, "账号管理", null, "accounts"))
                     add(
                         MenuSpec(
                             Icons.Default.SystemUpdate,

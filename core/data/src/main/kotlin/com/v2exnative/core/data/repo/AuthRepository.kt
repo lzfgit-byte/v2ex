@@ -3,23 +3,33 @@ package com.v2exnative.core.data.repo
 import com.v2exnative.core.data.CheckinStore
 import com.v2exnative.core.data.net.V2exBizError
 import com.v2exnative.core.data.net.V2exClient
+import com.v2exnative.core.data.net.AccountStore
 import com.v2exnative.core.data.net.originOf
 import com.v2exnative.core.data.parse.BalanceParser
 import com.v2exnative.core.data.parse.MemberParser
+import kotlinx.coroutines.flow.StateFlow
 import org.jsoup.nodes.Document
 
 /**
- * 登录/账号：对应 V2Fun 的 authRouter + memberRouter.checkin。
+ * 登录/账号（含多账号管理）：对应 V2Fun 的 authRouter + memberRouter.checkin。
  *
  * V2EX 登录是表单 + Cookie 会话。注意：GET /signin 会 302 到边缘节点
  * （如 edge.v2ex.com），表单字段名 hash、once 与验证码都绑定在该边缘会话上；
  * 因此提交必须发往文档所在主机（baseUri 的 origin），验证码也必须从同一会话拉取，
  * 否则服务器一律判为验证码错误（或 CSRF 过期）。
+ *
+ * 多账号：登录态完全依赖 cookie，每个账号的 cookie 快照与会话主机存 [AccountStore]；
+ * 登录成功/会话恢复时记入并标为当前账号，切换账号即整体换回目标快照并重新探测。
  */
 class AuthRepository(
     private val client: V2exClient,
     private val checkinStore: CheckinStore,
+    private val accountStore: AccountStore,
 ) {
+
+    /** 已保存账号列表（按最近活跃降序）与当前账号用户名 */
+    val accounts: StateFlow<List<AccountStore.Account>> = accountStore.accounts
+    val activeUsername: StateFlow<String?> = accountStore.activeUsername
 
     data class SigninInfo(
         val isLimit: Boolean,
@@ -129,6 +139,61 @@ class AuthRepository(
         client.profileStore.reset()
         // 签到缓存随会话失效：同日换账号重新登录时重新探测
         checkinStore.clear()
+        // 退出登录：清除当前账号标记（账号条目保留，可切回或重新登录刷新快照）
+        accountStore.setActive(null)
+    }
+
+    /** 登录成功/会话恢复：把当前会话记入账号列表并标为当前账号（用户名以解析到的登录态为准，缺省用登录页输入值） */
+    fun captureAccount(fallbackUsername: String = "") {
+        val profile = client.profileStore.profile.value
+        val username =
+            profile?.username?.takeIf { it.isNotEmpty() }
+                ?: fallbackUsername.trim().takeIf { it.isNotEmpty() }
+                ?: return
+        accountStore.upsert(
+            username,
+            profile?.avatar,
+            client.cookieJar.snapshot(),
+            client.sessionOrigin.value,
+        )
+        accountStore.setActive(username)
+    }
+
+    /** 切换到已存账号：整体换回其 cookie 快照与会话主机、清会话绑定缓存（资料/签到）、
+     *  强制重新探测登录态；返回探测后是否处于登录态（false = 会话已失效需重新登录） */
+    suspend fun switchAccount(username: String): Boolean {
+        val account = accountStore.get(username) ?: return false
+        client.cookieJar.restore(account.cookieBlob)
+        client.setSessionOrigin(account.sessionOrigin)
+        client.profileStore.reset()
+        checkinStore.clear()
+        client.resumeSession(force = true)
+        accountStore.setActive(username)
+        return client.profileStore.profile.value != null
+    }
+
+    /** 添加账号：当前会话先记入账号列表，再清本地会话（保持匿名转登录页）；
+     *  服务端会话不注销，随时可切回 */
+    fun beginAddAccount() {
+        captureAccount()
+        client.cookieJar.clear()
+        client.setSessionOrigin(null)
+        client.profileStore.reset()
+        checkinStore.clear()
+        accountStore.setActive(null)
+    }
+
+    /** 移除账号条目（仅本机记录，不注销服务端会话）；移除的是当前账号时同时清本地会话 */
+    fun forgetAccount(username: String) {
+        val wasActive = accountStore.activeUsername.value == username
+        accountStore.remove(username)
+        if (wasActive) {
+            client.cookieJar.clear()
+            client.setSessionOrigin(null)
+            client.profileStore.reset()
+            checkinStore.clear()
+            accountStore.setActive(null)
+        }
     }
 
     /** 今天是否已签到：同日缓存命中直接返回（不探测站点）；探测到已签到即写入缓存 */

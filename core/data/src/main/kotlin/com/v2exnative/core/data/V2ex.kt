@@ -1,6 +1,7 @@
 package com.v2exnative.core.data
 
 import android.content.Context
+import com.v2exnative.core.data.net.AccountStore
 import com.v2exnative.core.data.net.DomainStore
 import com.v2exnative.core.data.net.ImgurUploadStore
 import com.v2exnative.core.data.net.ProxyStore
@@ -27,6 +28,8 @@ object V2ex {
     private var initialized = false
 
     lateinit var client: V2exClient
+        private set
+    lateinit var accountStore: AccountStore
         private set
     lateinit var proxyStore: ProxyStore
         private set
@@ -74,6 +77,7 @@ object V2ex {
             val appContext = context.applicationContext
             proxyStore = ProxyStore(appContext)
             domainStore = DomainStore(appContext)
+        accountStore = AccountStore(appContext)
         blockStore = BlockStore(appContext)
         recentTopicsStore = RecentTopicsStore(appContext)
             navNodesStore = NavNodesStore(appContext)
@@ -93,7 +97,7 @@ object V2ex {
         )
         // 板块存储依赖客户端做记事本同步（构造序在 client 之后）
         homeTabsStore = HomeTabsStore(appContext, client)
-        authRepository = AuthRepository(client, checkinStore)
+        authRepository = AuthRepository(client, checkinStore, accountStore)
             searchRepository = SearchRepository(client)
             nodeRepository = NodeRepository(client)
             topicRepository = TopicRepository(client, nodeRepository)

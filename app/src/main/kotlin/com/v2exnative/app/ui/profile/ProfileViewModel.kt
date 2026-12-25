@@ -11,6 +11,7 @@ import com.v2exnative.app.settings.ThemeMode
 import com.v2exnative.app.update.NewVersion
 import com.v2exnative.app.update.UpdateChecker
 import com.v2exnative.core.data.V2ex
+import com.v2exnative.core.data.net.AccountStore
 import com.v2exnative.core.model.ActivityBar
 import com.v2exnative.core.model.Profile
 import com.v2exnative.core.model.ReleaseInfo
@@ -32,6 +33,9 @@ class ProfileViewModel(private val settingsRepository: SettingsRepository) : Vie
 
     val profile: StateFlow<Profile?> = V2ex.client.profileStore.profile
     val themeMode: StateFlow<ThemeMode> = settingsRepository.themeMode
+
+    /** 已保存的多账号列表（账号管理页与未登录切换入口用） */
+    val accounts: StateFlow<List<AccountStore.Account>> = V2ex.accountStore.accounts
 
     /** 未读通知数（右侧栏解析） */
     val notificationCount: StateFlow<Int> =

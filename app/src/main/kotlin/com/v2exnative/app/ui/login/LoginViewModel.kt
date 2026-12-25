@@ -92,6 +92,8 @@ class LoginViewModel : ViewModel() {
                         )
                     }
                 } else {
+                    // 登录成功：会话记入多账号列表并标为当前账号（支持多账号切换）
+                    V2ex.authRepository.captureAccount(state.username)
                     _uiState.update { it.copy(submitting = false, success = true) }
                     // 登录成功即拉取用户标签（Cookie 已写入，无需等页面解析登录态）
                     viewModelScope.launch { runCatching { V2ex.tagRepository.refresh() } }
@@ -117,6 +119,8 @@ class LoginViewModel : ViewModel() {
             _uiState.update { it.copy(submitting = true, error = null) }
             try {
                 V2ex.authRepository.twoStepSignin(state.twoStepCode, once, origin)
+                // 2FA 登录成功：会话记入多账号列表并标为当前账号
+                V2ex.authRepository.captureAccount(state.username)
                 _uiState.update { it.copy(submitting = false, success = true) }
                 // 2FA 登录成功同样拉取用户标签
                 viewModelScope.launch { runCatching { V2ex.tagRepository.refresh() } }
