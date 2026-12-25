@@ -4,6 +4,22 @@
 
 ---
 
+### 2026-12-25 11:54 · `6e44a18` chore: 版本号递增 0.1.68-beta2/code 74, release 包推送下载目录
+
+- versionCode 73→74、versionName 0.1.68-beta1→0.1.68-beta2（第二个 beta 测试包）；重打
+  `v2ex-native-v0.1.68-beta2-release.apk`（约 12 MB）；推送平板 `/sdcard/Download/` 与 PC
+  下载目录，移除旧包。
+
+### 2026-12-25 11:54 · `7a31722` feat: 帖子页新增字号行距设置（正文/评论两类滑调）
+
+- 帖子页更多菜单加「字号行距」入口：弹窗分帖子正文与评论两类，字号（12–22sp）与行距
+  （每行额外前导 0–12dp）各自滑杆调节，实时生效并持久化本地（新增 SharedPreferences 文件
+  `reading`，`V2ex.readingStore` 挂载）。
+- HtmlText 字号与行距改为每次重组施加（此前仅实例创建时设一次），滑调即时上屏；内联表情
+  随新字号重渲染等比缩放。
+- 真机验证：正文 22sp/评论 12sp+行距 8dp 独立调节页面生效无溢出错位；复位 16sp/5dp 后
+  弹窗与页面回到默认形态。
+
 ### 2026-12-25 11:41 · `35673f3` chore: 版本号递增 0.1.68-beta1/code 73, release 包推送下载目录
 
 - versionCode 72→73、versionName 0.1.67→0.1.68-beta1（新正式号首个 beta 测试包）；重打
