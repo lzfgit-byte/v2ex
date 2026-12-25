@@ -447,6 +447,8 @@ fun TopicDetailScreen(
                                 HtmlText(
                                     html = topic.parsedContent ?: topic.content,
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    fontSize = 16.sp,
+                                    lineSpacingDp = 5f,
                                     textColor = MaterialTheme.colorScheme.onSurface,
                                     onInternalLinkClick = { href ->
                                         handleInternalLink(href, navController, context)
@@ -728,7 +730,8 @@ private fun SupplementCard(supplement: Supplement, index: Int) {
         Spacer(Modifier.height(4.dp))
         HtmlText(
             html = supplement.parsedContent ?: supplement.content,
-            fontSize = 14.sp,
+            fontSize = 16.sp,
+            lineSpacingDp = 5f,
             textColor = MaterialTheme.colorScheme.onSurface,
         )
     }
@@ -1333,7 +1336,8 @@ private fun ReplyItem(
             HtmlText(
                 html = reply.parsedContent ?: reply.content,
                 modifier = Modifier.padding(top = 6.dp),
-                fontSize = 14.sp,
+                fontSize = 16.sp,
+                lineSpacingDp = 5f,
                 textColor = MaterialTheme.colorScheme.onSurface,
                 onInternalLinkClick = onInternalLinkClick,
             )
@@ -1531,7 +1535,8 @@ private fun ReplyParentBubble(
                             HtmlText(
                                 html = target.parsedContent ?: target.content,
                                 modifier = Modifier.padding(top = 2.dp),
-                                fontSize = 14.sp,
+                                fontSize = 16.sp,
+                                lineSpacingDp = 5f,
                                 textColor = MaterialTheme.colorScheme.onSurface,
                                 onInternalLinkClick = onInternalLinkClick,
                             )

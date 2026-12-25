@@ -102,6 +102,7 @@ fun HtmlText(
     html: String,
     modifier: Modifier = Modifier,
     fontSize: TextUnit = 14.sp,
+    lineSpacingDp: Float = 0f,
     textColor: Color = Color.Unspecified,
     linkColor: Color = MaterialTheme.colorScheme.primary,
     onInternalLinkClick: ((String) -> Unit)? = null,
@@ -156,6 +157,10 @@ fun HtmlText(
         factory = { ctx ->
             TextView(ctx).apply {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSize.value)
+                // 行距：每行额外加 lineSpacingDp 高度的前导（dp 转 px），疏排密排正文
+                if (lineSpacingDp > 0f) {
+                    setLineSpacing(ctx.resources.displayMetrics.density * lineSpacingDp, 1f)
+                }
                 if (textColor != Color.Unspecified) {
                     setTextColor(textColor.toAndroidColor())
                 }
