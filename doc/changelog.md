@@ -4,6 +4,20 @@
 
 ---
 
+### 2026-12-25 19:10 · `24fce80` chore: 版本号递增 0.1.70-beta1/code 82, release 包推送下载目录
+
+- versionCode 81→82、versionName 0.1.69→0.1.70-beta1（新正式号后的首个 beta 测试包）；重打
+  `v2ex-native-v0.1.70-beta1-release.apk`（约 12 MB）；推送平板 `/sdcard/Download/` 与 PC
+  下载目录，移除旧包。
+
+### 2026-12-25 19:09 · `69d8ed0` feat: 我的页整页下拉刷新相关数据
+
+- 「我的」页改为整页下拉刷新（Material3 PullToRefreshBox）：用户卡与功能区同列滚动（不再
+  固定顶部），下拉超过阈值触发刷新——重新探测登录态刷新用户资料/未读数/活跃度进度条，
+  并刷新余额（/balance）与今日签到状态；刷新中指示器旋转、完成回弹。
+- 真机验证：下拉指示器正常出现，网络审计确认刷新发起首页探测与 /balance 请求（当日已签到
+  走缓存不发 /mission/daily），完成后页面回弹数据正常。
+
 ### 2026-12-25 19:05 · `7d65c05` chore: 版本号定稿 0.1.69/code 81, release 包推送下载目录
 
 - versionCode 80→81、versionName 0.1.69-beta4→0.1.69（新正式号首次定稿）；重打
