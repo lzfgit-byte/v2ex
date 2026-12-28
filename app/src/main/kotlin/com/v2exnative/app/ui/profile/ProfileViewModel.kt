@@ -76,12 +76,15 @@ class ProfileViewModel(private val settingsRepository: SettingsRepository) : Vie
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
-    /** 下拉刷新：重新探测登录态刷新用户资料/未读数/活跃度进度条，并刷新余额与今日签到状态 */
+    /** 下拉刷新：清空今日签到状态缓存后重新探测登录态刷新用户资料/未读数/活跃度进度条，
+     *  并刷新余额与今日签到状态（不再依赖当日缓存，站点状态以本次探测为准） */
     fun refresh() {
         if (_refreshing.value) return
         viewModelScope.launch {
             _refreshing.value = true
             try {
+                // 清空签到状态缓存：下拉强制重新探测今日签到状态
+                V2ex.checkinStore.clear()
                 V2ex.client.resumeSession(force = true)
                 V2ex.client.refreshBalance()
                 _checkedIn.value =

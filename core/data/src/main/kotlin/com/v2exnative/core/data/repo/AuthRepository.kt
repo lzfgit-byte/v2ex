@@ -172,6 +172,78 @@ class AuthRepository(
         return client.profileStore.profile.value != null
     }
 
+    /** 已存账号签到结果（checkinSavedAccount 返回 null = 账号未保存） */
+    sealed interface AccountCheckin {
+        /** 登录态已失效（探测未登录） */
+        data object Expired : AccountCheckin
+
+        /** 今日已签到 */
+        data object Already : AccountCheckin
+
+        /** 签到成功；amount = 本次领取的铜币数 */
+        data class Redeemed(val amount: Int) : AccountCheckin
+    }
+
+    /**
+     * 探测指定已存账号今日签到状态：当前账号直接在现有会话上探测（缓存命中不请求站点）；
+     * 其他账号临时换回其 cookie 快照并探测登录态。返回 true 已签到 / false 未签到 /
+     * null 未保存或登录态已失效。不恢复会话（由调用方决定何时统一恢复）。
+     */
+    suspend fun probeAccountCheckin(username: String): Boolean? {
+        if (accountStore.activeUsername.value == username) {
+            if (client.profileStore.profile.value == null) return null
+            return isCheckedInToday()
+        }
+        val account = accountStore.get(username) ?: return null
+        client.cookieJar.restore(account.cookieBlob)
+        client.setSessionOrigin(account.sessionOrigin)
+        client.profileStore.reset()
+        checkinStore.clear()
+        client.resumeSession(force = true)
+        if (client.profileStore.profile.value == null) return null
+        return isCheckedInToday()
+    }
+
+    /**
+     * 对指定已存账号执行今日签到（非当前账号也可）：临时换回其会话探测登录态后签到，
+     * 完成后恢复原会话（有当前账号换回其快照并重新探测；匿名则清会话）。返回 null = 账号未保存。
+     */
+    suspend fun checkinSavedAccount(username: String): AccountCheckin? {
+        val account = accountStore.get(username) ?: return null
+        val prevUsername = accountStore.activeUsername.value
+        client.cookieJar.restore(account.cookieBlob)
+        client.setSessionOrigin(account.sessionOrigin)
+        client.profileStore.reset()
+        checkinStore.clear()
+        client.resumeSession(force = true)
+        try {
+            return if (client.profileStore.profile.value == null) AccountCheckin.Expired
+            else {
+                val amount = dailyCheckin()
+                if (amount > 0) AccountCheckin.Redeemed(amount) else AccountCheckin.Already
+            }
+        } finally {
+            // 签到结束（含异常）恢复原会话，避免会话停留在非当前账号
+            restoreSession(prevUsername)
+        }
+    }
+
+    /** 恢复指定账号的会话并重新探测登录态（null = 恢复匿名：清 cookie/资料/当前标记） */
+    suspend fun restoreSession(username: String?) {
+        val account = username?.let { accountStore.get(it) }
+        if (account == null) {
+            client.cookieJar.clear()
+            client.setSessionOrigin(null)
+        } else {
+            client.cookieJar.restore(account.cookieBlob)
+            client.setSessionOrigin(account.sessionOrigin)
+        }
+        client.profileStore.reset()
+        checkinStore.clear()
+        accountStore.setActive(username)
+        if (account != null) client.resumeSession(force = true)
+    }
+
     /** 添加账号：当前会话先记入账号列表，再清本地会话（保持匿名转登录页）；
      *  服务端会话不注销，随时可切回 */
     fun beginAddAccount() {
