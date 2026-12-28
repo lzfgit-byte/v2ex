@@ -71,6 +71,10 @@ V2EX HTML → Jsoup.parse(body, 最终URL) → handleHtml → Parser → model
   `resumeSession(force)` 强制重新探测（入口：账号管理页点行、以及「我的」页长按用户卡
   头像下拉点选，共用同一 `switchAccount` 逻辑）；退出登录保留条目、清当前标记，移除账号仅删本机
   记录（不注销服务端会话）。登录态不存密码，仅存 Cookie。
+- **逐账号签到**：账号管理页进入时逐个探测各账号今日签到状态（依次临时换回各账号
+  Cookie 会话探测，完成后统一恢复原会话）；非当前账号签到 = 临时换回其会话执行今日签到后
+  恢复原会话（`checkinSavedAccount` / `restoreSession`，异常时 finally 恢复避免会话停留在
+  非当前账号）；当前账号直接在现有会话签到。
 
 ### 4.3 代理
 
