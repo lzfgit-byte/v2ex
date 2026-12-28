@@ -8,7 +8,7 @@
 
 - versionCode 84→85、versionName 0.1.71-beta1→0.1.71（新正式号首次定稿）；重打
   `v2ex-native-v0.1.71-release.apk`（约 12 MB）；推送平板 `/sdcard/Download/` 与 PC
-  下载目录，移除旧包。
+  下载目录，移除旧包；应用户要求发布 GitHub Release `v0.1.71`（上传 APK）。
 
 ### 2026-12-28 18:29 · `a1d1ed3` chore: 版本号递增 0.1.71-beta1/code 84, release 包推送下载目录
 
